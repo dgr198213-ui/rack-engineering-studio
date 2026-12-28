@@ -1,0 +1,53 @@
+# Rack Engineering Studio (RES)
+
+RES es una aplicación CAD 2D local-first para preparar geometrías preliminares de instalaciones de almacenamiento industrial. El modelo interno trabaja en milímetros y se conserva en un JSON versionado.
+
+## Estado actual — 0.2.0
+
+- Lienzo 2D adaptable con cuadrícula métrica y origen de coordenadas.
+- Inserción de pilares, muros, puertas y zonas mediante doble clic.
+- Selección y movimiento de entidades mediante arrastre.
+- Panel de propiedades para editar nombre, posición y dimensiones de elementos rectangulares.
+- Ajuste opcional a retícula de 100 mm.
+- Importación y exportación JSON.
+- Pruebas unitarias de transformaciones geométricas.
+- CI con comprobación TypeScript, pruebas y compilación.
+
+## Inicio local
+
+Requisitos: Node.js 20+ y npm.
+
+```bash
+npm install
+npm run dev
+```
+
+## Verificación
+
+```bash
+npm run typecheck
+npm run test
+npm run build
+```
+
+## Controles
+
+- Elige **Pilar**, **Muro**, **Puerta** o **Zona** y haz doble clic en el plano para insertar.
+- Elige **Seleccionar / mover** para seleccionar y arrastrar entidades.
+- Selecciona una entidad en el plano o en la lista para editar sus propiedades.
+- Exporta el proyecto como archivo JSON para conservarlo o transferirlo.
+
+## Alcance y límites técnicos
+
+RES es un editor geométrico preliminar. No calcula resistencia, estabilidad, capacidad de carga, acciones sísmicas ni cumplimiento normativo. Las dimensiones iniciales son valores de dibujo, no datos de diseño validados. No debe utilizarse como documento de cálculo, certificación o aprobación de una instalación.
+
+## Arquitectura
+
+- `domain`: entidades y tipos de dominio.
+- `geometry`: operaciones geométricas puras en milímetros.
+- `cad2d`: interacción y renderizado del lienzo.
+- `persistence`: serialización JSON versionada.
+- `ui`: interfaz React.
+- `engineering`: reservado para futuros motores de cálculo independientes y validados.
+
+Consulta `PROJECT_SPEC.md`, `ARCHITECTURE.md` y `ROADMAP.md`.
