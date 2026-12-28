@@ -6,6 +6,7 @@ export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 
 export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
+  selectedPartId: string | null; onSelectPart: (id: string | null) => void
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
   onMove: (id: string, delta: Point) => void
 }
@@ -16,7 +17,7 @@ function projectedBounds(entity: Entity, view: View): Rect | null {
   if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
   return { x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }
 }
-function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View) {
+function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null) {
  const color=selected?'#0d9488':'#334155'
  const rect=(x:number,y:number,w:number,h:number,fill=true)=>{const a=point({x,y:y+h}),b=point({x:x+w,y});const left=Math.min(a.x,b.x),top=Math.min(a.y,b.y),width=Math.abs(b.x-a.x),height=Math.abs(b.y-a.y);if(fill){ctx.fillStyle=color;ctx.fillRect(left,top,width,height)}else ctx.strokeRect(left,top,width,height)}
  const line=(x1:number,y1:number,x2:number,y2:number)=>{const a=point({x:x1,y:y1}),b=point({x:x2,y:y2});ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
@@ -31,7 +32,39 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
   const x0=system.bounds.y;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.depthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
   for(const p of system.parts){if(p.x>0)continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){line(x,p.z,x+p.depth,p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
  }
+ const picked = system.parts.find(p => p.id === selectedPartId)
+ if (picked) {
+  ctx.save(); ctx.strokeStyle = '#db2777'; ctx.lineWidth = 3; ctx.setLineDash([5,3])
+  if (view === 'plan') rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false)
+  else if (view === 'elevation') rect(system.bounds.x+picked.x,picked.z,picked.width,picked.height,false)
+  else if (picked.x<=0) { if(picked.kind==='diagonal') line(system.bounds.y+picked.y,picked.z,system.bounds.y+picked.y+picked.depth,picked.z+picked.height); else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
+  ctx.restore()
+ }
  ctx.restore()
+}
+function distanceToSegment(p:Point,a:Point,b:Point) {
+ const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy
+ const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0
+ return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))
+}
+function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View):{system:RackSystem;partId:string}|undefined {
+ for(const entity of [...entities].reverse()) {
+  if(entity.type!=='rackSystem') continue
+  for(const part of [...entity.parts].reverse()) {
+   let x=0,y=0,w=0,h=0
+   if(view==='plan'){x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth}
+   else if(view==='elevation'){
+    if(!['upright','beam','pallet','protector'].includes(part.kind)) continue
+    x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
+   } else {
+    if(part.x>0||!['upright','basePlate','anchor','diagonal','horizontal'].includes(part.kind)) continue
+    x=entity.bounds.y+part.y;y=part.z;w=part.depth;h=part.height
+    if(part.kind==='diagonal'&&distanceToSegment(point,{x,y},{x:x+w,y:y+h})<=tolerance) return {system:entity,partId:part.id}
+   }
+   if(point.x>=x-tolerance&&point.x<=x+w+tolerance&&point.y>=y-tolerance&&point.y<=y+h+tolerance) return {system:entity,partId:part.id}
+  }
+ }
+ return undefined
 }
 function hitTest(entities: Entity[], point: Point, tolerance: number, view: View): Entity | undefined {
   return [...entities].reverse().find(entity => {
@@ -46,7 +79,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, scale, origin, tool, selectedId, view, onPlace, onSelect, onMove }: Props) {
+export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, onPlace, onSelect, onSelectPart, onMove }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: string; last: Point } | null>(null)
 
@@ -74,7 +107,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, view
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of entities) {
         const selected = entity.id === selectedId
-        if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
+        if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
           const a = point(entity.start), b = point(entity.end)
@@ -136,7 +169,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, view
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [entities, scale, origin, selectedId, view])
+  }, [entities, scale, origin, selectedId, selectedPartId, view])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -148,6 +181,9 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, view
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (tool !== 'select') return
     const point = worldPoint(event)
+    const part=hitRackPart(entities,point,Math.max(80,8/scale),view)
+    if(part){onSelect(part.system.id);onSelectPart(part.partId);drag.current=null;return}
+    onSelectPart(null)
     const found = hitTest(entities, point, 120 / scale, view)
     onSelect(found?.id ?? null)
     if (found && view === 'plan') { drag.current = { id: found.id, last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
