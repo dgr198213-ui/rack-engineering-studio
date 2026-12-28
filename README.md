@@ -8,7 +8,9 @@ RES es una aplicación CAD para diseño geométrico preliminar de instalaciones 
 - Despiece geométrico con recuento por tipología; los componentes se proyectan desde coordenadas locales 3D del ensamblaje en planta, alzado y perfil.
 - Al cambiar los parámetros principales se regenera la geometría de todas las piezas del conjunto.
 - Tres representaciones coordinadas del mismo sistema: planta, alzado frontal y perfil lateral.
+- Selección directa de piezas desde el lienzo en planta, alzado y perfil; resaltado de la pieza y edición de sus propiedades desde el panel lateral.
 - Edición paramétrica del conjunto seleccionado y persistencia JSON v1 validada.
+- Contrato inicial de biblioteca de fabricantes con trazabilidad de documento, revisión, página y estado de validación (`inferred`, `extracted`, `verified`); catálogo vacío, sin medidas comerciales inventadas.
 - Componentes geométricos independientes conservados.
 - CI con TypeScript, pruebas y compilación.
 
@@ -29,14 +31,14 @@ npm run build
 ## Flujo de trabajo
 1. Configura los parámetros del sistema convencional y pulsa **Añadir sistema completo**.
 2. Cambia entre **Planta**, **Alzado** y **Perfil** para inspeccionar el mismo conjunto.
-3. Selecciona el sistema en planta o en la lista para modificar sus parámetros.
+3. Selecciona una pieza directamente en cualquiera de las vistas o desde el despiece lateral para editar sus propiedades. Selecciona el contorno del conjunto o su nombre para modificar parámetros globales.
 4. Exporta el proyecto JSON.
 
 ## Límites
 El generador produce geometría paramétrica preliminar de piezas; no son perfiles constructivos ni datos de fabricante validados. Las secciones y dimensiones de largueros, montantes, placas y anclajes son hipótesis gráficas iniciales, no especificaciones comerciales ni detalles constructivos. No realiza comprobaciones de ingeniería. RES todavía no calcula resistencia, estabilidad, segundo orden, uniones semirrígidas, anclajes, soleras, sismo ni cumplimiento normativo. No debe utilizarse como documento de cálculo, certificación o aprobación.
 
 ## Arquitectura
-- `domain`: entidades y agregado paramétrico RackSystem.
+- `domain`: entidades, agregado paramétrico RackSystem y contrato de catálogo de componentes de fabricante.
 - `geometry`: operaciones geométricas.
 - `cad2d`: interacción y renderizado de vistas.
 - `persistence`: serialización JSON versionada.
