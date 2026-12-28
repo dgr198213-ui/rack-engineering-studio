@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
+import SheetLayout from './SheetLayout'
 import { createProject, type Entity, type Point, type Project, type RackSystem } from '../domain/model'
 import { createConventionalRack, regenerateRackSystem } from '../domain/rackSystem'
 import { parseProject, serializeProject } from '../persistence/projectJson'
@@ -14,12 +15,7 @@ export default function App() {
   const [rackConfig, setRackConfig] = useState({ bayCount: 3, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true })
   const [scale, setScale] = useState(0.055)
   const [origin, setOrigin] = useState<Point>({ x: -1000, y: -1000 })
-  const [sheetSize, setSheetSize] = useState<'A1'|'A2'|'A3'|'A4'>('A3')
-  const [sheetOrientation, setSheetOrientation] = useState<'landscape'|'portrait'>('landscape')
-  const [drawingTitle, setDrawingTitle] = useState('Plano de distribución')
-  const [clientName, setClientName] = useState('')
-  const [drawingNumber, setDrawingNumber] = useState('RES-001')
-  const [revision, setRevision] = useState('00')
+  const [workspaceMode, setWorkspaceMode] = useState<'model'|'layout'>('model')
   const [status, setStatus] = useState('Proyecto nuevo · sin guardar')
   const [projectName, setProjectName] = useState(project.name)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -182,23 +178,14 @@ export default function App() {
         <div className="status">{status}</div>
       </aside>
       <section className="drawing">
+        <div className="workspace-mode-tabs"><button className={workspaceMode === 'model' ? 'active' : ''} onClick={() => setWorkspaceMode('model')}>Modelo</button><button className={workspaceMode === 'layout' ? 'active' : ''} onClick={() => setWorkspaceMode('layout')}>Presentación / Lámina</button></div>
+        {workspaceMode === 'model' ? <div className="model-workspace">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setTool('select') }}>{label}</button>)}</div>
         <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>{const boxes=project.entities.filter(e=>e.type!=="wall").map(e=>e.bounds);if(boxes.length){const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y)),maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));const el=document.querySelector(".drawing-canvas") as HTMLCanvasElement|null;if(el){const r=el.getBoundingClientRect();const z=Math.max(.005,Math.min(.5,Math.min((r.width-100)/(maxX-minX||1),(r.height-100)/(maxY-minY||1))));setScale(z);setOrigin({x:minX-50/z,y:minY-50/z})}}}}>Encuadrar</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button><span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
         <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onPan={panCanvas} onZoom={zoomCanvas}/>
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
-        <section className="print-panel"><style>{`@page { size: ${sheetSize} ${sheetOrientation}; margin: 8mm; }`}</style>
-          <h3>Preparar plano / PDF</h3>
-          <div className="print-fields">
-            <label>Formato<select value={sheetSize} onChange={e=>setSheetSize(e.target.value as typeof sheetSize)}><option>A1</option><option>A2</option><option>A3</option><option>A4</option></select></label>
-            <label>Orientación<select value={sheetOrientation} onChange={e=>setSheetOrientation(e.target.value as typeof sheetOrientation)}><option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label>
-            <label>Cliente<input value={clientName} onChange={e=>setClientName(e.target.value)}/></label>
-            <label>Título<input value={drawingTitle} onChange={e=>setDrawingTitle(e.target.value)}/></label>
-            <label>N.º plano<input value={drawingNumber} onChange={e=>setDrawingNumber(e.target.value)}/></label>
-            <label>Revisión<input value={revision} onChange={e=>setRevision(e.target.value)}/></label>
-            <button className="btn" onClick={()=>window.print()}>Imprimir / Guardar PDF</button>
-          </div>
-          <div className="print-titleblock"><b>RACK ENGINEERING STUDIO</b><strong>{drawingTitle}</strong><span>Proyecto: {projectName}</span><span>Cliente: {clientName || '—'}</span><span>Plano: {drawingNumber} · Rev. {revision}</span><span>Fecha: {new Date().toLocaleDateString('es-ES')} · Vista: {view.toUpperCase()}</span></div>
-        </section>
+
+        </div> : <SheetLayout entities={project.entities} projectName={projectName}/> }
       </section>
     </section>
   </main>
