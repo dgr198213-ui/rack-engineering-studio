@@ -74,7 +74,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, view
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of entities) {
         const selected = entity.id === selectedId
-        if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,b,point,selected,view);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
+        if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
           const a = point(entity.start), b = point(entity.end)
