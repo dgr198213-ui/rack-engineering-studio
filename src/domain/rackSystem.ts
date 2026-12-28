@@ -34,7 +34,7 @@ function makeParts(input:RackInput):RackPart[]{
  }
  return parts
 }
-export function createConventionalRack(input:RackInput,id:string):RackSystem{return{id,name:'Sistema convencional',layerId:'equipment',type:'rackSystem',bounds:{x:input.x,y:input.y,width:input.bayCount*input.bayWidthMm,height:input.depthMm},...input,parts:makeParts(input)}}
+export function createConventionalRack(input:RackInput,id:string):RackSystem{return{id,name:'Sistema convencional',layerId:'equipment',type:'rackSystem',bounds:{x:input.x,y:input.y,width:input.bayCount*input.bayWidthMm,height:input.depthMm},bayCount:input.bayCount,bayWidthMm:input.bayWidthMm,depthMm:input.depthMm,heightMm:input.heightMm,levels:input.levels,palletsPerLevel:input.palletsPerLevel,palletWidthMm:input.palletWidthMm,palletDepthMm:input.palletDepthMm,uprightWidthMm:input.uprightWidthMm,bracePanels:input.bracePanels,includeAnchors:input.includeAnchors,includeProtectors:input.includeProtectors,parts:makeParts(input)}}
 export function regenerateRackSystem(system:RackSystem):RackSystem{
  const input={...system,x:system.bounds.x,y:system.bounds.y}
  return{...system,bounds:{...system.bounds,width:system.bayCount*system.bayWidthMm,height:system.depthMm},parts:makeParts(input)}
