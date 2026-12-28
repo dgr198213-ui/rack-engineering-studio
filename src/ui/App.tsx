@@ -13,16 +13,19 @@ export default function App() {
   const [view, setView] = useState<View>('plan')
   const [rackConfig, setRackConfig] = useState({ bayCount: 3, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true })
   const [scale, setScale] = useState(0.055)
+  const [origin, setOrigin] = useState<Point>({ x: -1000, y: -1000 })
   const [status, setStatus] = useState('Proyecto nuevo · sin guardar')
   const [projectName, setProjectName] = useState(project.name)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null)
   const [snapEnabled, setSnapEnabled] = useState(true)
   const fileRef = useRef<HTMLInputElement>(null)
-  const origin = useMemo(() => ({ x: -1000, y: -1000 }), [])
+
   const selected = project.entities.find(entity => entity.id === selectedId) ?? null
   const selectedPart = selected?.type === 'rackSystem' ? selected.parts.find(part => part.id === selectedPartId) ?? null : null
 
+  function panCanvas(delta: Point) { setOrigin(current => ({ x: current.x - delta.x / scale, y: current.y + delta.y / scale })) }
+  function zoomCanvas(factor: number, anchor: Point) { const canvas=document.querySelector('.drawing-canvas') as HTMLCanvasElement|null; if(!canvas)return; const h=canvas.getBoundingClientRect().height; const world={x:anchor.x/scale+origin.x,y:(h-anchor.y)/scale+origin.y}; const next=Math.max(.005,Math.min(.5,scale*factor)); setOrigin({x:world.x-anchor.x/next,y:world.y-(h-anchor.y)/next}); setScale(next) }
   function update(mutator: (current: Project) => Project) {
     setProject(current => mutator({ ...current, updatedAt: new Date().toISOString() }))
     setStatus('Cambios sin exportar')
@@ -175,7 +178,7 @@ export default function App() {
       <section className="drawing">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setTool('select') }}>{label}</button>)}</div>
         <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div>
-        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity}/>
+        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onPan={panCanvas} onZoom={zoomCanvas}/>
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
       </section>
     </section>
