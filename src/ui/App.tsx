@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import { createProject, type Entity, type Point, type Project, type RackSystem } from '../domain/model'
 import { createConventionalRack, regenerateRackSystem } from '../domain/rackSystem'
