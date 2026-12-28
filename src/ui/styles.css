@@ -42,7 +42,7 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
  body{background:white!important}
  header,aside,.view-tabs,.bar,.viewport-tools,.print-panel h3,.print-fields,.bar.foot{display:none!important}
  .shell,.workspace,.drawing{display:block!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important}
- .drawing-canvas{display:block!important;width:100%!important;height:calc(100vh - 35mm)!important;min-height:0!important;border:1px solid #94a3b8!important;object-fit:contain;break-inside:avoid}
+ .drawing-canvas{display:block!important;width:100%!important;height:auto!important;max-height:calc(100vh - 45mm)!important;min-height:0!important;border:1px solid #94a3b8!important;break-inside:avoid}
  .print-panel{display:block!important;border:0!important;margin:0!important;padding:0!important}
  .print-titleblock{display:grid!important;grid-template-columns:1fr 2fr 1fr 1fr;gap:4mm;border:1px solid #111827;padding:4mm;margin-top:3mm;font-size:9pt;color:#111827}
  .print-titleblock b{grid-column:1/-1;font-size:10pt}
