@@ -19,7 +19,7 @@ export function parseProject(raw: string): Project {
     throw new Error('Formato no compatible. Se requiere un proyecto RES v1 con unidades en milímetros.')
   }
 
-  const validTypes = new Set(['wall', 'column', 'door', 'zone', 'rackBay'])
+  const validTypes = new Set(['wall', 'column', 'door', 'zone', 'rackBay', 'rackFrame'])
   for (const entity of project.entities) {
     if (
       !entity ||

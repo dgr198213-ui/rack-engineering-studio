@@ -6,7 +6,8 @@ export type Column = Base & { type: 'column'; bounds: Rect }
 export type Door = Base & { type: 'door'; bounds: Rect; opening: 'single' | 'double' | 'rolling' }
 export type Zone = Base & { type: 'zone'; bounds: Rect; purpose: string }
 export type RackBay = Base & { type: 'rackBay'; bounds: Rect; levels: number; palletsPerLevel: number; palletWidthMm: number; palletDepthMm: number }
-export type Entity = Wall | Column | Door | Zone | RackBay
+export type RackFrame = Base & { type: 'rackFrame'; bounds: Rect; levels: number; uprightWidthMm: number; bracePanels: number }
+export type Entity = Wall | Column | Door | Zone | RackBay | RackFrame
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }
 export type Project = {
   schemaVersion: 1

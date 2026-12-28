@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 import type { Entity, Point } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
 
-export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay'
+export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
@@ -59,6 +59,15 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, onPl
           const topLeft = point({ x: entity.bounds.x, y: entity.bounds.y + entity.bounds.height })
           const width = entity.bounds.width * scale, height = entity.bounds.height * scale
           if (entity.type === 'column') { ctx.fillStyle = selected ? '#0d9488' : '#475569'; ctx.fillRect(topLeft.x, topLeft.y, width, height) }
+          if (entity.type === 'rackFrame') {
+            ctx.strokeStyle = selected ? '#0d9488' : '#1e40af'; ctx.lineWidth = 2; ctx.strokeRect(topLeft.x, topLeft.y, width, height)
+            const post = Math.max(5, entity.uprightWidthMm * scale)
+            ctx.fillStyle = selected ? '#0d9488' : '#334155'; ctx.fillRect(topLeft.x, topLeft.y, post, height); ctx.fillRect(topLeft.x + width - post, topLeft.y, post, height)
+            const clear = width - 2 * post; const panels = Math.max(1, Math.floor(entity.bracePanels))
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1, 35 * scale)
+            for (let i = 0; i < panels; i++) { const x1 = topLeft.x + post + clear * i / panels; const x2 = topLeft.x + post + clear * (i + 1) / panels; ctx.beginPath(); ctx.moveTo(x1, i % 2 === 0 ? topLeft.y + height : topLeft.y); ctx.lineTo(x2, i % 2 === 0 ? topLeft.y : topLeft.y + height); ctx.stroke() }
+            for (let level = 1; level < entity.levels; level++) { const y = topLeft.y + height * level / entity.levels; ctx.strokeStyle = '#0f766e'; ctx.lineWidth = Math.max(2, 45 * scale); ctx.beginPath(); ctx.moveTo(topLeft.x + post, y); ctx.lineTo(topLeft.x + width - post, y); ctx.stroke() }
+          }
           if (entity.type === 'rackBay') {
             ctx.strokeStyle = selected ? '#0d9488' : '#1d4ed8'; ctx.lineWidth = 2; ctx.strokeRect(topLeft.x, topLeft.y, width, height)
             const post = Math.max(5, 70 * scale)
