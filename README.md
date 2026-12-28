@@ -4,7 +4,9 @@ RES es una aplicación CAD para diseño geométrico preliminar de instalaciones 
 
 ## Estado actual — 0.3.0
 - Editor 2D con cuadrícula, entidades de edificio, selección y movimiento.
-- Generador de sistema completo de estantería convencional: número/ancho de vanos, profundidad, altura, niveles, palets, montantes, arriostramiento, símbolos de anclajes y protectores.
+- Generador de ensamblaje convencional que crea piezas geométricas individuales: montantes, largueros delanteros/traseros por nivel, diagonales y travesaños de bastidor, placas base, anclajes, protectores y palets.
+- Despiece geométrico con recuento por tipología; los componentes se proyectan desde coordenadas locales 3D del ensamblaje en planta, alzado y perfil.
+- Al cambiar los parámetros principales se regenera la geometría de todas las piezas del conjunto.
 - Tres representaciones coordinadas del mismo sistema: planta, alzado frontal y perfil lateral.
 - Edición paramétrica del conjunto seleccionado y persistencia JSON v1 validada.
 - Componentes geométricos independientes conservados.
@@ -31,7 +33,7 @@ npm run build
 4. Exporta el proyecto JSON.
 
 ## Límites
-El generador produce geometría esquemática para diseño preliminar. Las dimensiones iniciales son parámetros de modelado, no datos de fabricante validados. Los símbolos de anclajes y protectores no representan detalles constructivos ni comprobaciones de ingeniería. RES todavía no calcula resistencia, estabilidad, segundo orden, uniones semirrígidas, anclajes, soleras, sismo ni cumplimiento normativo. No debe utilizarse como documento de cálculo, certificación o aprobación.
+El generador produce geometría paramétrica preliminar de piezas; no son perfiles constructivos ni datos de fabricante validados. Las secciones y dimensiones de largueros, montantes, placas y anclajes son hipótesis gráficas iniciales, no especificaciones comerciales ni detalles constructivos. No realiza comprobaciones de ingeniería. RES todavía no calcula resistencia, estabilidad, segundo orden, uniones semirrígidas, anclajes, soleras, sismo ni cumplimiento normativo. No debe utilizarse como documento de cálculo, certificación o aprobación.
 
 ## Arquitectura
 - `domain`: entidades y agregado paramétrico RackSystem.
