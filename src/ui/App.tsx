@@ -186,6 +186,19 @@ export default function App() {
         <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div>
         <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onPan={panCanvas} onZoom={zoomCanvas}/>
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
+        <section className="print-panel">
+          <h3>Preparar plano / PDF</h3>
+          <div className="print-fields">
+            <label>Formato<select value={sheetSize} onChange={e=>setSheetSize(e.target.value as typeof sheetSize)}><option>A1</option><option>A2</option><option>A3</option><option>A4</option></select></label>
+            <label>Orientación<select value={sheetOrientation} onChange={e=>setSheetOrientation(e.target.value as typeof sheetOrientation)}><option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></label>
+            <label>Cliente<input value={clientName} onChange={e=>setClientName(e.target.value)}/></label>
+            <label>Título<input value={drawingTitle} onChange={e=>setDrawingTitle(e.target.value)}/></label>
+            <label>N.º plano<input value={drawingNumber} onChange={e=>setDrawingNumber(e.target.value)}/></label>
+            <label>Revisión<input value={revision} onChange={e=>setRevision(e.target.value)}/></label>
+            <button className="btn" onClick={()=>window.print()}>Imprimir / Guardar PDF</button>
+          </div>
+          <div className="print-titleblock"><b>RACK ENGINEERING STUDIO</b><strong>{drawingTitle}</strong><span>Proyecto: {projectName}</span><span>Cliente: {clientName || '—'}</span><span>Plano: {drawingNumber} · Rev. {revision}</span><span>Fecha: {new Date().toLocaleDateString('es-ES')} · Vista: {view.toUpperCase()}</span></div>
+        </section>
       </section>
     </section>
   </main>
