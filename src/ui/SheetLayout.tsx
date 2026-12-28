@@ -31,8 +31,7 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
   const rect=(x:number,y:number,w:number,h:number,key:string,fill='none')=><rect key={key} x={x} y={y} width={Math.max(1,w)} height={Math.max(1,h)} fill={fill} stroke="#263445" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
   const rack=(system:RackSystem) => {
     const x0=view==='profile'?system.bounds.y:system.bounds.x
-    const baseY=view==='plan'?system.bounds.y:0
-    const frame=view==='plan'
+      const frame=view==='plan'
       ? rect(system.bounds.x,system.bounds.y,system.bounds.width,system.bounds.height,system.id,'#f8fafc')
       : rect(x0,0,view==='elevation'?system.bayCount*system.bayWidthMm:system.depthMm,system.heightMm,system.id,'#f8fafc')
     const parts=system.parts.map(p=>{
@@ -80,7 +79,7 @@ export default function SheetLayout({entities,projectName}:Props) {
   const pageW=orientation==='landscape'?dims.w:dims.h
   const pageH=orientation==='landscape'?dims.h:dims.w
   const format=(value:number)=>value.toLocaleString('es-ES')
-  return <section className="layout-workspace">
+  return <section className="layout-workspace"><style>{`@page { size: ${size} ${orientation}; margin: 0; }`}</style>
     <div className="layout-toolbar">
       <div><b>ESPACIO DE PRESENTACIÓN</b><small>La lámina es independiente del zoom y del encuadre del modelo.</small></div>
       <label>Formato<select value={size} onChange={e=>setSize(e.target.value as keyof typeof paper)}>{Object.keys(paper).map(v=><option key={v}>{v}</option>)}</select></label>
