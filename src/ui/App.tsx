@@ -175,7 +175,7 @@ export default function App() {
       <section className="drawing">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setTool('select') }}>{label}</button>)}</div>
         <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div>
-        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onMove={moveEntity}/>
+        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity}/>
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
       </section>
     </section>
