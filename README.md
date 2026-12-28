@@ -50,4 +50,9 @@ RES es un editor geométrico preliminar. No calcula resistencia, estabilidad, ca
 - `ui`: interfaz React.
 - `engineering`: reservado para futuros motores de cálculo independientes y validados.
 
-Consulta `PROJECT_SPEC.md`, `ARCHITECTURE.md` y `ROADMAP.md`.
+## Documentación de continuidad
+
+- [Memoria maestra RES](docs/RES_MASTER_CONTEXT.md): objetivo, arquitectura, sistemas, componentes paramétricos, esquema de datos, trazabilidad, documentación fuente, límites y hoja de ruta.
+- [Especificación del proyecto](PROJECT_SPEC.md)
+- [Arquitectura](ARCHITECTURE.md)
+- [Hoja de ruta](ROADMAP.md)
