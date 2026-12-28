@@ -4,7 +4,6 @@ import type { Entity, RackSystem } from '../domain/model'
 type View = 'plan' | 'elevation' | 'profile'
 type Props = { entities: Entity[]; projectName: string }
 type Box = { x: number; y: number; width: number; height: number }
-const viewNames: Record<View,string> = { plan:'PLANTA', elevation:'ALZADO FRONTAL', profile:'PERFIL LATERAL' }
 const paper: Record<string,{w:number;h:number}> = { A1:{w:841,h:594}, A2:{w:594,h:420}, A3:{w:420,h:297}, A4:{w:297,h:210} }
 
 function entityBox(entity: Entity, view: View): Box | null {
