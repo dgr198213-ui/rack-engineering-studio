@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createProject } from '../domain/model'
+import { createConventionalRack } from '../domain/rackSystem'
 import { parseProject, serializeProject } from './projectJson'
 
 describe('RES project persistence', () => {
@@ -11,7 +12,9 @@ describe('RES project persistence', () => {
 
   it('round-trips a complete parametric conventional rack system', () => {
     const project = createProject('System')
-    project.entities.push({ id: 'sys-1', name: 'Convencional 01', layerId: 'equipment', type: 'rackSystem', bounds: { x: 1000, y: 2000, width: 5400, height: 1100 }, bayCount: 2, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true })
+    project.entities.push(createConventionalRack({ x: 1000, y: 2000, bayCount: 2, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true }, 'sys-1'))
+    const system = project.entities[0]
+    expect(system.type === 'rackSystem' && system.parts.some(part => part.kind === 'beam') && system.parts.some(part => part.kind === 'upright') && system.parts.some(part => part.kind === 'diagonal')).toBe(true)
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
