@@ -9,7 +9,8 @@ export type RackBay = Base & { type: 'rackBay'; bounds: Rect; levels: number; pa
 export type RackFrame = Base & { type: 'rackFrame'; bounds: Rect; levels: number; uprightWidthMm: number; bracePanels: number }
 export type RackComponentKind = 'beam' | 'diagonal' | 'horizontal' | 'basePlate' | 'anchor' | 'protector'
 export type RackComponent = Base & { type: 'rackComponent'; componentKind: RackComponentKind; bounds: Rect; thicknessMm: number }
-export type Entity = Wall | Column | Door | Zone | RackBay | RackFrame | RackComponent
+export type RackSystem = Base & { type: 'rackSystem'; bounds: Rect; bayCount: number; bayWidthMm: number; depthMm: number; heightMm: number; levels: number; palletsPerLevel: number; palletWidthMm: number; palletDepthMm: number; uprightWidthMm: number; bracePanels: number; includeAnchors: boolean; includeProtectors: boolean }
+export type Entity = Wall | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }
 export type Project = {
   schemaVersion: 1
