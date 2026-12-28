@@ -8,6 +8,8 @@ RES es una aplicación CAD para diseño geométrico preliminar de instalaciones 
 - Despiece geométrico con recuento por tipología; los componentes se proyectan desde coordenadas locales 3D del ensamblaje en planta, alzado y perfil.
 - Al cambiar los parámetros principales se regenera la geometría de todas las piezas del conjunto.
 - Tres representaciones coordinadas del mismo sistema: planta, alzado frontal y perfil lateral.
+- Navegación del espacio de modelo: zoom con rueda centrado en cursor, desplazamiento con botón central/derecho o Mayús + arrastre, zoom incremental y encuadre del dibujo.
+- Preparación de láminas A1, A2, A3 y A4, horizontal/vertical, con datos de cliente, título, número de plano, revisión y salida mediante diálogo de impresión / PDF.
 - Selección directa de piezas desde el lienzo en planta, alzado y perfil; resaltado de la pieza y edición de sus propiedades desde el panel lateral.
 - Edición paramétrica del conjunto seleccionado y persistencia JSON v1 validada.
 - Contrato inicial de biblioteca de fabricantes con trazabilidad de documento, revisión, página y estado de validación (`inferred`, `extracted`, `verified`); catálogo vacío, sin medidas comerciales inventadas.
