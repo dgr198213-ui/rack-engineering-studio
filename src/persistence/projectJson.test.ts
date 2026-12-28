@@ -9,6 +9,12 @@ describe('RES project persistence', () => {
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
+  it('round-trips a complete parametric conventional rack system', () => {
+    const project = createProject('System')
+    project.entities.push({ id: 'sys-1', name: 'Convencional 01', layerId: 'equipment', type: 'rackSystem', bounds: { x: 1000, y: 2000, width: 5400, height: 1100 }, bayCount: 2, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true })
+    expect(parseProject(serializeProject(project))).toEqual(project)
+  })
+
   it('rejects rack components with invalid dimensions', () => {
     const project = createProject('Invalid')
     project.entities.push({ id: 'anchor-1', name: 'Anclaje', layerId: 'equipment', type: 'rackComponent', componentKind: 'anchor', bounds: { x: 0, y: 0, width: -10, height: 40 }, thicknessMm: 20 })
