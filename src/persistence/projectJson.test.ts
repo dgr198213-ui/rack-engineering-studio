@@ -1,0 +1,24 @@
+import { describe, it, expect } from 'vitest'
+import { createProject } from '../domain/model'
+import { parseProject, serializeProject } from './projectJson'
+
+describe('RES project persistence', () => {
+  it('round-trips an independently editable rack component', () => {
+    const project = createProject('Test')
+    project.entities.push({ id: 'beam-1', name: 'Larguero 1', layerId: 'equipment', type: 'rackComponent', componentKind: 'beam', bounds: { x: 0, y: 4000, width: 2700, height: 100 }, thicknessMm: 80 })
+    expect(parseProject(serializeProject(project))).toEqual(project)
+  })
+
+  it('rejects rack components with invalid dimensions', () => {
+    const project = createProject('Invalid')
+    project.entities.push({ id: 'anchor-1', name: 'Anclaje', layerId: 'equipment', type: 'rackComponent', componentKind: 'anchor', bounds: { x: 0, y: 0, width: -10, height: 40 }, thicknessMm: 20 })
+    expect(() => parseProject(serializeProject(project))).toThrow('El componente de estantería contiene parámetros no válidos.')
+  })
+
+  it('rejects unknown rack component kinds', () => {
+    const project = createProject('Invalid kind')
+    project.entities.push({ id: 'part-1', name: 'Pieza', layerId: 'equipment', type: 'rackComponent', componentKind: 'beam', bounds: { x: 0, y: 0, width: 100, height: 50 }, thicknessMm: 10 })
+    const raw = serializeProject(project).replace('"componentKind": "beam"', '"componentKind": "unknown"')
+    expect(() => parseProject(raw)).toThrow('El componente de estantería contiene parámetros no válidos.')
+  })
+})
