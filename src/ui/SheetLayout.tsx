@@ -28,7 +28,7 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
   const worldW=width*scaleDenominator, worldH=height*scaleDenominator
   const centerX=bounds.x+bounds.width/2, centerY=bounds.y+bounds.height/2
   const vbX=centerX-worldW/2, vbY=-(centerY+worldH/2)
-  const rect=(x:number,y:number,w:number,h:number,key:string,fill='none')=><rect key={key} x={x} y={-y-h} width={Math.max(1,w)} height={Math.max(1,h)} fill={fill} stroke="#263445" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
+  const rect=(x:number,y:number,w:number,h:number,key:string,fill='none')=><rect key={key} x={x} y={y} width={Math.max(1,w)} height={Math.max(1,h)} fill={fill} stroke="#263445" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
   const rack=(system:RackSystem) => {
     const x0=view==='profile'?system.bounds.y:system.bounds.x
     const baseY=view==='plan'?system.bounds.y:0
@@ -45,7 +45,7 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
         return rect(system.bounds.x+p.x,p.z,p.width,p.height,p.id,p.kind==='pallet'?'#e2e8f0':'#64748b')
       }
       if(p.x>0||!['upright','basePlate','anchor','diagonal','horizontal'].includes(p.kind)) return null
-      if(p.kind==='diagonal') return <line key={p.id} x1={system.bounds.y+p.y} y1={-p.z} x2={system.bounds.y+p.y+p.depth} y2={-(p.z+p.height)} stroke="#64748b" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
+      if(p.kind==='diagonal') return <line key={p.id} x1={system.bounds.y+p.y} y1={p.z} x2={system.bounds.y+p.y+p.depth} y2={p.z+p.height} stroke="#64748b" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
       return rect(system.bounds.y+p.y,p.z,p.depth,p.height,p.id,'#64748b')
     })
     return <g key={system.id}>{frame}{parts}</g>
