@@ -20,7 +20,8 @@
 - [x] Vano convencional esquemático en planta con niveles y palets configurables.
 - [x] Bastidor esquemático en alzado con puntales, diagonales y horizontales.
 - [x] Pruebas geométricas de diagonales y validación de parámetros al importar JSON.
-- [ ] Componentes paramétricos de estantería convencional: largueros, uniones, placas base, anclajes y protecciones.
+- [x] Componentes geométricos independientes: largueros, diagonales, horizontales, placas base, anclajes simbólicos y protectores.
+- [ ] Relacionar componentes con bastidor/vano padre y generar despiece automático con cantidades.
 - [ ] Módulos de carga, niveles y calles.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
 - [ ] Biblioteca de fabricantes con trazabilidad de fuente y revisión.

@@ -3,7 +3,7 @@ import Canvas, { type Tool } from '../cad2d/Canvas'
 import { createProject, type Entity, type Point, type Project } from '../domain/model'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 
-const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)' }
+const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector' }
 const snap = (value: number) => Math.round(value / 100) * 100
 
 export default function App() {
@@ -34,6 +34,12 @@ export default function App() {
     else if (tool === 'zone') entity = { ...base, name: `Zona ${project.entities.filter(e => e.type === 'zone').length + 1}`, type: 'zone', bounds: { x: point.x, y: point.y, width: 5000, height: 3000 }, purpose: 'Almacenamiento' }
     else if (tool === 'rackBay') entity = { ...base, name: `Vano convencional ${project.entities.filter(e => e.type === 'rackBay').length + 1}`, type: 'rackBay', bounds: { x: point.x, y: point.y, width: 2700, height: 1100 }, levels: 3, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000 }
     else if (tool === 'rackFrame') entity = { ...base, name: `Bastidor ${project.entities.filter(e => e.type === 'rackFrame').length + 1}`, type: 'rackFrame', bounds: { x: point.x, y: point.y, width: 1100, height: 6000 }, levels: 4, uprightWidthMm: 90, bracePanels: 4 }
+    else if (tool.startsWith('rack')) {
+      const componentKind = ({ rackBeam: 'beam', rackDiagonal: 'diagonal', rackHorizontal: 'horizontal', rackBasePlate: 'basePlate', rackAnchor: 'anchor', rackProtector: 'protector' } as const)[tool as 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector']
+      const defaults = { beam: { width: 2700, height: 100, thickness: 80 }, diagonal: { width: 900, height: 900, thickness: 45 }, horizontal: { width: 900, height: 80, thickness: 50 }, basePlate: { width: 160, height: 160, thickness: 12 }, anchor: { width: 40, height: 40, thickness: 20 }, protector: { width: 400, height: 120, thickness: 60 } }
+      const dimensions = defaults[componentKind]
+      entity = { ...base, name: `${toolNames[tool]} ${project.entities.filter(e => e.type === 'rackComponent' && e.componentKind === componentKind).length + 1}`, type: 'rackComponent', componentKind, bounds: { x: point.x, y: point.y, width: dimensions.width, height: dimensions.height }, thicknessMm: dimensions.thickness }
+    }
     else return
     update(current => ({ ...current, entities: [...current.entities, entity] }))
     setSelectedId(id)
@@ -123,6 +129,7 @@ export default function App() {
           <input className="text-input" value={selected.name} onChange={event => patchSelected({ name: event.target.value } as Partial<Entity>)}/>
           {selected.type !== 'wall' && <div className="property-grid">{(['x', 'y', 'width', 'height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="100" value={Math.round(selected.bounds[key])} onChange={event => updateBounds(key, Number(event.target.value))}/></label>)}</div>}
           {selected.type === 'zone' && <><label className="field-label">Uso de la zona</label><input className="text-input" value={selected.purpose} onChange={event => patchSelected({ purpose: event.target.value } as Partial<Entity>)}/></>}
+          {selected.type === 'rackComponent' && <><div className="meta">Componente: {({ beam: 'Larguero', diagonal: 'Diagonal', horizontal: 'Horizontal', basePlate: 'Placa base', anchor: 'Anclaje simbólico', protector: 'Protector' })[selected.componentKind]}</div><label className="field-label">Espesor gráfico (mm)</label><input className="text-input" type="number" min="1" value={selected.thicknessMm} onChange={event => patchSelected({ thicknessMm: Math.max(1, Number(event.target.value)) } as Partial<Entity>)}/></>}
           <button className="delete-wide" onClick={() => removeEntity(selected.id)}>Eliminar elemento seleccionado</button>
         </>}
         <h3>Elementos ({project.entities.length})</h3>

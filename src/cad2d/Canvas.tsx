@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 import type { Entity, Point } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
 
-export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame'
+export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
@@ -67,6 +67,25 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, onPl
             ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1, 35 * scale)
             for (let i = 0; i < panels; i++) { const x1 = topLeft.x + post + clear * i / panels; const x2 = topLeft.x + post + clear * (i + 1) / panels; ctx.beginPath(); ctx.moveTo(x1, i % 2 === 0 ? topLeft.y + height : topLeft.y); ctx.lineTo(x2, i % 2 === 0 ? topLeft.y : topLeft.y + height); ctx.stroke() }
             for (let level = 1; level < entity.levels; level++) { const y = topLeft.y + height * level / entity.levels; ctx.strokeStyle = '#0f766e'; ctx.lineWidth = Math.max(2, 45 * scale); ctx.beginPath(); ctx.moveTo(topLeft.x + post, y); ctx.lineTo(topLeft.x + width - post, y); ctx.stroke() }
+          }
+          if (entity.type === 'rackComponent') {
+            ctx.save()
+            ctx.strokeStyle = selected ? '#0d9488' : '#475569'
+            ctx.fillStyle = selected ? 'rgba(13,148,136,.24)' : 'rgba(71,85,105,.18)'
+            ctx.lineWidth = Math.max(1, entity.thicknessMm * scale)
+            if (entity.componentKind === 'diagonal') {
+              ctx.beginPath(); ctx.moveTo(topLeft.x, topLeft.y + height); ctx.lineTo(topLeft.x + width, topLeft.y); ctx.stroke()
+            } else if (entity.componentKind === 'anchor') {
+              const radius = Math.max(3, Math.min(width, height) / 2)
+              ctx.beginPath(); ctx.arc(topLeft.x + width / 2, topLeft.y + height / 2, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+            } else {
+              ctx.fillRect(topLeft.x, topLeft.y, width, height)
+              ctx.strokeRect(topLeft.x, topLeft.y, width, height)
+              if (entity.componentKind === 'basePlate') {
+                ctx.beginPath(); ctx.moveTo(topLeft.x + width * .25, topLeft.y + height * .25); ctx.lineTo(topLeft.x + width * .75, topLeft.y + height * .75); ctx.moveTo(topLeft.x + width * .75, topLeft.y + height * .25); ctx.lineTo(topLeft.x + width * .25, topLeft.y + height * .75); ctx.stroke()
+              }
+            }
+            ctx.restore()
           }
           if (entity.type === 'rackBay') {
             ctx.strokeStyle = selected ? '#0d9488' : '#1d4ed8'; ctx.lineWidth = 2; ctx.strokeRect(topLeft.x, topLeft.y, width, height)

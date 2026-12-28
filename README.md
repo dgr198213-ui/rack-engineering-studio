@@ -8,6 +8,8 @@ RES es una aplicación CAD 2D local-first para preparar geometrías preliminares
 - Inserción de pilares, muros, puertas y zonas mediante doble clic.
 - Biblioteca geométrica inicial de estantería convencional: vano en planta y bastidor esquemático en alzado.
 - Parámetros editables de bastidor: dimensiones, niveles, anchura gráfica de puntales y paneles diagonales.
+- Inserción independiente de largueros, diagonales, horizontales, placas base, anclajes simbólicos y protectores.
+- Edición individual de posición, dimensiones y espesor gráfico de cada componente.
 - Validación de parámetros y dimensiones de las nuevas entidades al importar proyectos JSON.
 - Selección y movimiento de entidades mediante arrastre.
 - Panel de propiedades para editar nombre, posición y dimensiones de elementos rectangulares.
@@ -35,7 +37,7 @@ npm run build
 
 ## Controles
 
-- Elige **Pilar**, **Muro**, **Puerta**, **Zona**, **Vano convencional** o **Bastidor (alzado)** y haz doble clic en el plano para insertar.
+- Elige **Pilar**, **Muro**, **Puerta**, **Zona**, **Vano convencional**, **Bastidor (alzado)** y los componentes individuales de rack y haz doble clic en el plano para insertar.
 - Elige **Seleccionar / mover** para seleccionar y arrastrar entidades.
 - Selecciona una entidad en el plano o en la lista para editar sus propiedades.
 - Exporta el proyecto como archivo JSON para conservarlo o transferirlo.
