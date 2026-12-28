@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 import type { Entity, Point } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
 
-export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone'
+export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
@@ -59,6 +59,17 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, onPl
           const topLeft = point({ x: entity.bounds.x, y: entity.bounds.y + entity.bounds.height })
           const width = entity.bounds.width * scale, height = entity.bounds.height * scale
           if (entity.type === 'column') { ctx.fillStyle = selected ? '#0d9488' : '#475569'; ctx.fillRect(topLeft.x, topLeft.y, width, height) }
+          if (entity.type === 'rackBay') {
+            ctx.strokeStyle = selected ? '#0d9488' : '#1d4ed8'; ctx.lineWidth = 2; ctx.strokeRect(topLeft.x, topLeft.y, width, height)
+            const post = Math.max(5, 70 * scale)
+            ctx.fillStyle = selected ? '#0d9488' : '#1e40af'
+            for (const px of [topLeft.x, topLeft.x + width - post]) for (const py of [topLeft.y, topLeft.y + height - post]) ctx.fillRect(px, py, post, post)
+            const palletW = Math.min(1200, entity.bounds.width / Math.max(1, entity.palletsPerLevel)) * scale
+            const palletD = Math.min(entity.palletDepthMm, entity.bounds.height - 100) * scale
+            const gap = Math.max(0, (width - palletW * entity.palletsPerLevel) / (entity.palletsPerLevel + 1))
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1
+            for (let i = 0; i < entity.palletsPerLevel; i++) { const px = topLeft.x + gap * (i + 1) + palletW * i; ctx.strokeRect(px, topLeft.y + (height - palletD) / 2, palletW, palletD) }
+          }
           if (entity.type === 'door') { ctx.strokeStyle = selected ? '#0d9488' : '#0f766e'; ctx.lineWidth = 3; ctx.strokeRect(topLeft.x, topLeft.y, width, height); ctx.beginPath(); ctx.moveTo(topLeft.x, topLeft.y + height); ctx.lineTo(topLeft.x + width, topLeft.y); ctx.stroke() }
           if (entity.type === 'zone') { ctx.fillStyle = selected ? 'rgba(13,148,136,.18)' : 'rgba(14,165,233,.12)'; ctx.fillRect(topLeft.x, topLeft.y, width, height); ctx.strokeStyle = selected ? '#0d9488' : '#0284c7'; ctx.setLineDash([6, 4]); ctx.strokeRect(topLeft.x, topLeft.y, width, height); ctx.setLineDash([]); ctx.fillStyle = '#075985'; ctx.font = '12px sans-serif'; ctx.fillText(entity.purpose, topLeft.x + 5, topLeft.y + 16) }
           if (selected) { ctx.strokeStyle = '#0d9488'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.strokeRect(topLeft.x - 4, topLeft.y - 4, width + 8, height + 8); ctx.setLineDash([]) }

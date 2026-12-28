@@ -3,7 +3,7 @@ import Canvas, { type Tool } from '../cad2d/Canvas'
 import { createProject, type Entity, type Point, type Project } from '../domain/model'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 
-const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona' }
+const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional' }
 const snap = (value: number) => Math.round(value / 100) * 100
 
 export default function App() {
@@ -32,6 +32,7 @@ export default function App() {
     else if (tool === 'wall') entity = { ...base, name: `Muro ${project.entities.filter(e => e.type === 'wall').length + 1}`, type: 'wall', start: point, end: { x: point.x + 5000, y: point.y }, thickness: 150 }
     else if (tool === 'door') entity = { ...base, name: `Puerta ${project.entities.filter(e => e.type === 'door').length + 1}`, type: 'door', bounds: { x: point.x - 1000, y: point.y - 100, width: 2000, height: 200 }, opening: 'rolling' }
     else if (tool === 'zone') entity = { ...base, name: `Zona ${project.entities.filter(e => e.type === 'zone').length + 1}`, type: 'zone', bounds: { x: point.x, y: point.y, width: 5000, height: 3000 }, purpose: 'Almacenamiento' }
+    else if (tool === 'rackBay') entity = { ...base, name: `Vano convencional ${project.entities.filter(e => e.type === 'rackBay').length + 1}`, type: 'rackBay', bounds: { x: point.x, y: point.y, width: 2700, height: 1100 }, levels: 3, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000 }
     else return
     update(current => ({ ...current, entities: [...current.entities, entity] }))
     setSelectedId(id)
