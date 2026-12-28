@@ -19,7 +19,7 @@ export function parseProject(raw: string): Project {
     throw new Error('Formato no compatible. Se requiere un proyecto RES v1 con unidades en milímetros.')
   }
 
-  const validTypes = new Set(['wall', 'column', 'door', 'zone', 'rackBay', 'rackFrame', 'rackComponent'])
+  const validTypes = new Set(['wall', 'column', 'door', 'zone', 'rackBay', 'rackFrame', 'rackComponent', 'rackSystem'])
   const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
   const validBounds = (bounds: unknown) => {
     if (!bounds || typeof bounds !== 'object') return false
@@ -36,6 +36,7 @@ export function parseProject(raw: string): Project {
       throw new Error('El proyecto contiene una entidad no válida.')
     }
     const item = entity as Record<string, unknown>
+    if (item.type === 'rackSystem' && (!validBounds(item.bounds) || !isFiniteNumber(item.bayCount) || !Number.isInteger(item.bayCount) || item.bayCount < 1 || !isFiniteNumber(item.bayWidthMm) || item.bayWidthMm <= 0 || !isFiniteNumber(item.depthMm) || item.depthMm <= 0 || !isFiniteNumber(item.heightMm) || item.heightMm <= 0 || !isFiniteNumber(item.levels) || !Number.isInteger(item.levels) || item.levels < 1 || !isFiniteNumber(item.palletsPerLevel) || !Number.isInteger(item.palletsPerLevel) || item.palletsPerLevel < 1 || !isFiniteNumber(item.palletWidthMm) || item.palletWidthMm <= 0 || !isFiniteNumber(item.palletDepthMm) || item.palletDepthMm <= 0 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1 || typeof item.includeAnchors !== 'boolean' || typeof item.includeProtectors !== 'boolean')) { throw new Error('El sistema convencional contiene dimensiones o parámetros no válidos.') }
     if (item.type === 'rackFrame' && (!validBounds(item.bounds) || !isFiniteNumber(item.levels) || item.levels < 1 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1)) {
       throw new Error('El bastidor contiene dimensiones o parámetros no válidos.')
     }
