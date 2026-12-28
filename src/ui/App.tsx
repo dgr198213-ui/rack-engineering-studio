@@ -1,0 +1,140 @@
+import { useMemo, useRef, useState } from 'react'
+import Canvas, { type Tool } from '../cad2d/Canvas'
+import { createProject, type Entity, type Point, type Project } from '../domain/model'
+import { parseProject, serializeProject } from '../persistence/projectJson'
+
+const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona' }
+const snap = (value: number) => Math.round(value / 100) * 100
+
+export default function App() {
+  const [project, setProject] = useState<Project>(() => createProject('Almacén nuevo'))
+  const [tool, setTool] = useState<Tool>('select')
+  const [scale, setScale] = useState(0.055)
+  const [status, setStatus] = useState('Proyecto nuevo · sin guardar')
+  const [projectName, setProjectName] = useState(project.name)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [snapEnabled, setSnapEnabled] = useState(true)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const origin = useMemo(() => ({ x: -1000, y: -1000 }), [])
+  const selected = project.entities.find(entity => entity.id === selectedId) ?? null
+
+  function update(mutator: (current: Project) => Project) {
+    setProject(current => mutator({ ...current, updatedAt: new Date().toISOString() }))
+    setStatus('Cambios sin exportar')
+  }
+
+  function place(rawPoint: Point) {
+    const point = snapEnabled ? { x: snap(rawPoint.x), y: snap(rawPoint.y) } : rawPoint
+    const id = crypto.randomUUID()
+    const base = { id, name: '', layerId: tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment' }
+    let entity: Entity
+    if (tool === 'column') entity = { ...base, name: `Pilar ${project.entities.filter(e => e.type === 'column').length + 1}`, type: 'column', bounds: { x: point.x - 100, y: point.y - 100, width: 200, height: 200 } }
+    else if (tool === 'wall') entity = { ...base, name: `Muro ${project.entities.filter(e => e.type === 'wall').length + 1}`, type: 'wall', start: point, end: { x: point.x + 5000, y: point.y }, thickness: 150 }
+    else if (tool === 'door') entity = { ...base, name: `Puerta ${project.entities.filter(e => e.type === 'door').length + 1}`, type: 'door', bounds: { x: point.x - 1000, y: point.y - 100, width: 2000, height: 200 }, opening: 'rolling' }
+    else if (tool === 'zone') entity = { ...base, name: `Zona ${project.entities.filter(e => e.type === 'zone').length + 1}`, type: 'zone', bounds: { x: point.x, y: point.y, width: 5000, height: 3000 }, purpose: 'Almacenamiento' }
+    else return
+    update(current => ({ ...current, entities: [...current.entities, entity] }))
+    setSelectedId(id)
+    setStatus(`${entity.name} añadido`)
+  }
+
+  function moveEntity(id: string, delta: Point) {
+    update(current => ({ ...current, entities: current.entities.map(entity => {
+      if (entity.id !== id) return entity
+      if (entity.type === 'wall') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }
+      return { ...entity, bounds: { ...entity.bounds, x: entity.bounds.x + delta.x, y: entity.bounds.y + delta.y } }
+    }) }))
+  }
+
+  function patchSelected(patch: Partial<Entity>) {
+    if (!selected) return
+    update(current => ({ ...current, entities: current.entities.map(entity => entity.id === selected.id ? { ...entity, ...patch } as Entity : entity) }))
+  }
+
+  function exportProject() {
+    const data = { ...project, name: projectName.trim() || 'Proyecto sin nombre' }
+    const blob = new Blob([serializeProject(data)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.res.json`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setProject(data)
+    setStatus('Proyecto JSON exportado')
+  }
+
+  async function importProject(file?: File) {
+    if (!file) return
+    try {
+      const imported = parseProject(await file.text())
+      setProject(imported); setProjectName(imported.name); setSelectedId(null)
+      setStatus(`Proyecto importado: ${imported.name}`)
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'No se pudo importar el archivo')
+    }
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  function removeEntity(id: string) {
+    update(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== id) }))
+    setSelectedId(null); setStatus('Elemento eliminado')
+  }
+
+  function newProject() {
+    if (project.entities.length && !window.confirm('¿Crear un proyecto nuevo? Los cambios no exportados se perderán.')) return
+    const next = createProject()
+    setProject(next); setProjectName(next.name); setSelectedId(null); setStatus('Proyecto nuevo')
+  }
+
+  function updateBounds(key: 'x' | 'y' | 'width' | 'height', value: number) {
+    if (!selected || selected.type === 'wall' || !Number.isFinite(value)) return
+    patchSelected({ bounds: { ...selected.bounds, [key]: value } } as Partial<Entity>)
+  }
+
+  return <main className="shell">
+    <header>
+      <div className="brand"><b>RES</b><div><small>RACK ENGINEERING STUDIO</small><p>Diseño geométrico de instalaciones de almacenamiento</p></div></div>
+      <div className="actions">
+        <button className="btn muted" onClick={newProject}>Nuevo</button>
+        <button className="btn muted" onClick={() => fileRef.current?.click()}>Abrir JSON</button>
+        <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={event => void importProject(event.target.files?.[0])}/>
+        <button className="btn" onClick={exportProject}>Exportar proyecto</button>
+      </div>
+    </header>
+    <section className="workspace">
+      <aside>
+        <h3>Proyecto</h3>
+        <label className="field-label" htmlFor="project-name">Nombre</label>
+        <input id="project-name" className="text-input" value={projectName} onChange={event => setProjectName(event.target.value)} onBlur={() => update(current => ({ ...current, name: projectName.trim() || 'Proyecto sin nombre' }))}/>
+        <div className="meta">Unidades: mm · {project.entities.length} elementos</div>
+        <h3>Herramientas</h3>
+        {(Object.keys(toolNames) as Tool[]).map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}
+        <p className="hint">Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano. Las posiciones se ajustan a una retícula de 100 mm.</p>
+        <label className="check"><input type="checkbox" checked={snapEnabled} onChange={event => setSnapEnabled(event.target.checked)}/> Ajustar a retícula (100 mm)</label>
+        <h3>Vista</h3>
+        <label className="field-label">Zoom · {Math.round(scale * 1000) / 10}%</label>
+        <input className="zoom" type="range" min=".02" max=".14" step=".005" value={scale} onChange={event => setScale(Number(event.target.value))}/>
+        {selected && <>
+          <h3>Propiedades · {selected.name}</h3>
+          <label className="field-label">Nombre</label>
+          <input className="text-input" value={selected.name} onChange={event => patchSelected({ name: event.target.value } as Partial<Entity>)}/>
+          {selected.type !== 'wall' && <div className="property-grid">{(['x', 'y', 'width', 'height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="100" value={Math.round(selected.bounds[key])} onChange={event => updateBounds(key, Number(event.target.value))}/></label>)}</div>}
+          {selected.type === 'zone' && <><label className="field-label">Uso de la zona</label><input className="text-input" value={selected.purpose} onChange={event => patchSelected({ purpose: event.target.value } as Partial<Entity>)}/></>}
+          <button className="delete-wide" onClick={() => removeEntity(selected.id)}>Eliminar elemento seleccionado</button>
+        </>}
+        <h3>Elementos ({project.entities.length})</h3>
+        <div className="entity-list">
+          {project.entities.length === 0 && <p className="empty">Todavía no hay elementos.</p>}
+          {[...project.entities].reverse().map(entity => <button className={`entity-row ${entity.id === selectedId ? 'active' : ''}`} key={entity.id} onClick={() => { setSelectedId(entity.id); setTool('select') }}><span><b>{entity.name || 'Sin nombre'}</b><small>{entity.type} · {entity.layerId}</small></span><span className="entity-arrow">›</span></button>)}
+        </div>
+        <div className="status">{status}</div>
+      </aside>
+      <section className="drawing">
+        <div className="bar"><span>PLANTA · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div>
+        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} onPlace={place} onSelect={setSelectedId} onMove={moveEntity}/>
+        <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
+      </section>
+    </section>
+  </main>
+}
