@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import { createProject, type Entity, type Point, type Project, type RackSystem } from '../domain/model'
-import { createConventionalRack } from '../domain/rackSystem'
+import { createConventionalRack, regenerateRackSystem } from '../domain/rackSystem'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 
 const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector' }
@@ -37,8 +37,7 @@ export default function App() {
   function patchRack<K extends keyof RackSystem>(key: K, value: RackSystem[K]) {
     if (!selected || selected.type !== 'rackSystem') return
     const next = { ...selected, [key]: value }
-    const bounds = { ...selected.bounds, width: next.bayCount * next.bayWidthMm, height: next.depthMm }
-    patchSelected({ ...next, bounds })
+    patchSelected(regenerateRackSystem(next))
   }
 
   function place(rawPoint: Point) {
@@ -153,7 +152,7 @@ export default function App() {
           <h3>Propiedades · {selected.name}</h3>
           <label className="field-label">Nombre</label>
           <input className="text-input" value={selected.name} onChange={event => patchSelected({ name: event.target.value } as Partial<Entity>)}/>
-          {selected.type !== 'wall' && <div className="property-grid">{(['x', 'y', 'width', 'height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="100" value={Math.round(selected.bounds[key])} onChange={event => updateBounds(key, Number(event.target.value))}/></label>)}</div>}
+          {selected.type !== 'wall' && selected.type !== 'rackSystem' && <div className="property-grid">{(['x', 'y', 'width', 'height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="100" value={Math.round(selected.bounds[key])} onChange={event => updateBounds(key, Number(event.target.value))}/></label>)}</div>}
           {selected.type === 'rackSystem' && <><div className="meta">Conjunto paramétrico · vistas coordinadas</div><div className="property-grid">{([['bayCount','N.º vanos'],['bayWidthMm','Ancho vano'],['depthMm','Profundidad'],['heightMm','Altura'],['levels','N.º niveles'],['palletsPerLevel','Palets / nivel']] as const).map(([key,label]) => <label key={key}><span>{label}</span><input type="number" min="1" value={selected[key]} onChange={event => patchRack(key, Math.max(1, Number(event.target.value)) as RackSystem[typeof key])}/></label>)}</div><label className="check"><input type="checkbox" checked={selected.includeAnchors} onChange={event => patchRack('includeAnchors',event.target.checked)}/> Símbolos de anclaje</label><label className="check"><input type="checkbox" checked={selected.includeProtectors} onChange={event => patchRack('includeProtectors',event.target.checked)}/> Protectores</label></>}
           {selected.type === 'zone' && <><label className="field-label">Uso de la zona</label><input className="text-input" value={selected.purpose} onChange={event => patchSelected({ purpose: event.target.value } as Partial<Entity>)}/></>}
           {selected.type === 'rackComponent' && <><div className="meta">Componente: {({ beam: 'Larguero', diagonal: 'Diagonal', horizontal: 'Horizontal', basePlate: 'Placa base', anchor: 'Anclaje simbólico', protector: 'Protector' })[selected.componentKind]}</div><label className="field-label">Espesor gráfico (mm)</label><input className="text-input" type="number" min="1" value={selected.thicknessMm} onChange={event => patchSelected({ thicknessMm: Math.max(1, Number(event.target.value)) } as Partial<Entity>)}/></>}
