@@ -20,6 +20,12 @@ export function parseProject(raw: string): Project {
   }
 
   const validTypes = new Set(['wall', 'column', 'door', 'zone', 'rackBay', 'rackFrame'])
+  const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+  const validBounds = (bounds: unknown) => {
+    if (!bounds || typeof bounds !== 'object') return false
+    const rect = bounds as Record<string, unknown>
+    return ['x', 'y', 'width', 'height'].every(key => isFiniteNumber(rect[key])) && (rect.width as number) > 0 && (rect.height as number) > 0
+  }
   for (const entity of project.entities) {
     if (
       !entity ||
@@ -28,6 +34,13 @@ export function parseProject(raw: string): Project {
       typeof (entity as { id?: string }).id !== 'string'
     ) {
       throw new Error('El proyecto contiene una entidad no válida.')
+    }
+    const item = entity as Record<string, unknown>
+    if (item.type === 'rackFrame' && (!validBounds(item.bounds) || !isFiniteNumber(item.levels) || item.levels < 1 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1)) {
+      throw new Error('El bastidor contiene dimensiones o parámetros no válidos.')
+    }
+    if (item.type === 'rackBay' && (!validBounds(item.bounds) || !isFiniteNumber(item.levels) || item.levels < 1 || !isFiniteNumber(item.palletsPerLevel) || item.palletsPerLevel < 1 || !isFiniteNumber(item.palletWidthMm) || item.palletWidthMm <= 0 || !isFiniteNumber(item.palletDepthMm) || item.palletDepthMm <= 0)) {
+      throw new Error('El vano convencional contiene dimensiones o parámetros no válidos.')
     }
   }
   for (const layer of project.layers) {

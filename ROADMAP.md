@@ -17,7 +17,10 @@
 - [ ] Exportación SVG/PDF a escala.
 
 ## 0.4 — Sistemas de almacenamiento
-- [ ] Componentes paramétricos de estantería convencional.
+- [x] Vano convencional esquemático en planta con niveles y palets configurables.
+- [x] Bastidor esquemático en alzado con puntales, diagonales y horizontales.
+- [x] Pruebas geométricas de diagonales y validación de parámetros al importar JSON.
+- [ ] Componentes paramétricos de estantería convencional: largueros, uniones, placas base, anclajes y protecciones.
 - [ ] Módulos de carga, niveles y calles.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
 - [ ] Biblioteca de fabricantes con trazabilidad de fuente y revisión.

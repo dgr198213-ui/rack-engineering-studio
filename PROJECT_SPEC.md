@@ -11,7 +11,7 @@ RES es un entorno CAD orientado a la preparación geométrica de instalaciones d
 - Ningún dato pendiente se presenta como validado.
 
 ## Alcance inicial
-Editor de planta 2D, cuadrícula, entidades básicas (muro, pilar, puerta, zona), selección, movimiento, edición básica, JSON versionado y pruebas geométricas.
+Editor 2D inicial con cuadrícula, entidades de edificio y primeras representaciones paramétricas de estantería convencional (vano en planta y bastidor esquemático en alzado), selección, movimiento, propiedades, JSON versionado y pruebas geométricas. Las representaciones de rack son conceptuales y no describen perfiles, uniones ni resistencia de un producto comercial.
 
 ## Fuera de alcance en esta fase
 Cálculo estructural, certificación, verificación normativa, catálogo comercial validado, colaboración multiusuario y almacenamiento cloud.
