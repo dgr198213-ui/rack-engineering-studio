@@ -100,7 +100,7 @@ export default function App() {
     if (!file) return
     try {
       const imported = parseProject(await file.text())
-      setProject(imported); setProjectName(imported.name); setSelectedId(null)
+      setProject(imported); setProjectName(imported.name); setSelectedId(null); setSelectedPartId(null)
       setStatus(`Proyecto importado: ${imported.name}`)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo importar el archivo')
@@ -110,13 +110,13 @@ export default function App() {
 
   function removeEntity(id: string) {
     update(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== id) }))
-    setSelectedId(null); setStatus('Elemento eliminado')
+    setSelectedId(null); setSelectedPartId(null); setStatus('Elemento eliminado')
   }
 
   function newProject() {
     if (project.entities.length && !window.confirm('¿Crear un proyecto nuevo? Los cambios no exportados se perderán.')) return
     const next = createProject()
-    setProject(next); setProjectName(next.name); setSelectedId(null); setStatus('Proyecto nuevo')
+    setProject(next); setProjectName(next.name); setSelectedId(null); setSelectedPartId(null); setStatus('Proyecto nuevo')
   }
 
   function updateBounds(key: 'x' | 'y' | 'width' | 'height', value: number) {
@@ -168,14 +168,14 @@ export default function App() {
         <h3>Elementos ({project.entities.length})</h3>
         <div className="entity-list">
           {project.entities.length === 0 && <p className="empty">Todavía no hay elementos.</p>}
-          {[...project.entities].reverse().map(entity => <button className={`entity-row ${entity.id === selectedId ? 'active' : ''}`} key={entity.id} onClick={() => { setSelectedId(entity.id); setTool('select') }}><span><b>{entity.name || 'Sin nombre'}</b><small>{entity.type} · {entity.layerId}</small></span><span className="entity-arrow">›</span></button>)}
+          {[...project.entities].reverse().map(entity => <button className={`entity-row ${entity.id === selectedId ? 'active' : ''}`} key={entity.id} onClick={() => { setSelectedId(entity.id); setSelectedPartId(null); setTool('select') }}><span><b>{entity.name || 'Sin nombre'}</b><small>{entity.type} · {entity.layerId}</small></span><span className="entity-arrow">›</span></button>)}
         </div>
         <div className="status">{status}</div>
       </aside>
       <section className="drawing">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setTool('select') }}>{label}</button>)}</div>
         <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div>
-        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} view={view} onPlace={place} onSelect={setSelectedId} onMove={moveEntity}/>
+        <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onMove={moveEntity}/>
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
       </section>
     </section>
