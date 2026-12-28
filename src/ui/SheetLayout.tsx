@@ -73,7 +73,7 @@ export default function SheetLayout({entities,projectName}:Props) {
   const [number,setNumber]=useState('RES-001')
   const [revision,setRevision]=useState('00')
   const [planScale,setPlanScale]=useState(100)
-  const [elevationScale,setElevationScale]=useState(50)
+  const [elevationScale,setElevationScale]=useState(100)
   const [profileScale,setProfileScale]=useState(50)
   const dims=paper[size]
   const pageW=orientation==='landscape'?dims.w:dims.h
