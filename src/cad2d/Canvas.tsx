@@ -29,7 +29,7 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
   for(const p of system.parts){const x=x0+p.x;if(p.kind==='upright'||p.kind==='beam'||p.kind==='pallet'||p.kind==='protector'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}}
  }else{
   const x0=system.bounds.y;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.depthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
-  for(const p of system.parts){if(p.x>0)continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){const xx=point({x:x+p.depth,y:p.z+p.height}),yy=point({x:x,y:p.z});line(x,p.z,x+p.depth,p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
+  for(const p of system.parts){if(p.x>0)continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){line(x,p.z,x+p.depth,p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
  }
  ctx.restore()
 }
