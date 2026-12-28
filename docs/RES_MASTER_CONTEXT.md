@@ -205,3 +205,12 @@ Prioridad: JSON nativo versionado → SVG → DXF → PDF → formatos 3D/IFC tr
 ## 17. Prompt de reanudación
 
 > Continúa Rack Engineering Studio (RES) usando `docs/RES_MASTER_CONTEXT.md`, `PROJECT_SPEC.md` y el paquete de continuidad documental. Primero consulta GitHub y CI. Respeta la separación entre CAD, biblioteca de fabricantes y cálculo estructural; conserva procedencia, revisión, unidades y estado de validación. No mezcles RES con GSA ni VerificaRacks Pro. Prioriza catálogo paramétrico y trazabilidad, sin presentar geometría orientativa como capacidad resistente.
+
+
+## Implementación 0.3 — sistema convencional paramétrico
+- El modelo incorpora `RackSystem` como agregado paramétrico. Su huella en planta se almacena en `bounds`; longitud = `bayCount × bayWidthMm` y profundidad = `depthMm`.
+- Parámetros persistidos: número/ancho de vanos, profundidad, altura, niveles, palets por nivel y dimensiones de palet, anchura gráfica de montante, paneles de arriostramiento y opciones de símbolos de anclajes/protectores.
+- Planta, Alzado y Perfil se proyectan desde el mismo agregado; no son dibujos independientes. El movimiento del conjunto se realiza en planta; alzado y perfil son vistas de inspección.
+- El renderizado es esquemático y no representa un detalle constructivo ni acredita dimensiones de fabricante. Los símbolos no son comprobaciones de ingeniería.
+- El JSON sigue en schemaVersion 1 y el parser valida el nuevo tipo.
+- Siguiente: despiece derivado, biblioteca de perfiles/componentes trazable, duplicación de filas y distribución en nave.
