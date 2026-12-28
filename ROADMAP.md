@@ -1,35 +1,27 @@
 # Hoja de ruta
 
 ## 0.2 — Editor geométrico
-- [x] Cuadrícula y coordenadas en milímetros.
-- [x] Inserción de pilares, muros, puertas y zonas.
-- [x] Selección y movimiento por arrastre.
-- [x] Edición de propiedades básicas.
-- [x] Ajuste a retícula.
-- [x] Importación y exportación JSON.
+- [x] Cuadrícula, coordenadas en milímetros, entidades de edificio y selección/movimiento.
+- [x] Componentes geométricos independientes y persistencia JSON.
 
-## 0.3 — Dibujo técnico
-- [ ] Herramienta de línea y rectángulo con arrastre.
-- [ ] Cotas lineales y anotaciones.
-- [ ] Capas visibles/bloqueadas.
-- [ ] Deshacer/rehacer.
-- [ ] Zoom centrado en cursor y desplazamiento del plano.
-- [ ] Exportación SVG/PDF a escala.
+## 0.3 — Sistema paramétrico y vistas coordinadas
+- [x] Generador de conjunto convencional con vanos, niveles, palets, dimensiones, arriostramiento, símbolos de anclajes y protecciones.
+- [x] Planta, alzado frontal y perfil lateral derivados del mismo agregado.
+- [x] Edición de parámetros del conjunto y persistencia/validación JSON.
+- [ ] Despiece automático con cantidades y referencias de componentes.
+- [ ] Herramientas CAD avanzadas, capas, deshacer/rehacer, zoom y exportación vectorial.
+- [ ] Duplicación rápida de filas y distribución automática en nave.
 
-## 0.4 — Sistemas de almacenamiento
-- [x] Vano convencional esquemático en planta con niveles y palets configurables.
-- [x] Bastidor esquemático en alzado con puntales, diagonales y horizontales.
-- [x] Pruebas geométricas de diagonales y validación de parámetros al importar JSON.
-- [x] Componentes geométricos independientes: largueros, diagonales, horizontales, placas base, anclajes simbólicos y protectores.
-- [ ] Relacionar componentes con bastidor/vano padre y generar despiece automático con cantidades.
-- [ ] Módulos de carga, niveles y calles.
+## 0.4 — Biblioteca y tipologías
+- [ ] Importación/normalización de bloques DWG/DXF y biblioteca de perfiles.
+- [ ] Componentes de fabricantes con trazabilidad de fuente, revisión y estado de validación.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
-- [ ] Biblioteca de fabricantes con trazabilidad de fuente y revisión.
+- [ ] Modelo 3D navegable y exportaciones CAD.
 
-## 0.5 — Modelo técnico
+## 0.5 — Ingeniería estructural
 - [ ] Separación CAD / modelo de cálculo.
-- [ ] Registro de hipótesis, materiales y acciones.
-- [ ] Referencias normativas versionadas y con licencias verificadas.
-- [ ] Casos de prueba contrastados y revisión independiente.
+- [ ] Hipótesis, materiales, acciones, combinaciones y condiciones de contorno.
+- [ ] Estabilidad y segundo orden, uniones semirrígidas y comprobaciones de anclajes/solera.
+- [ ] Normativa versionada, casos de prueba contrastados y revisión independiente.
 
-No se publicará ninguna función de cálculo como apta para proyecto hasta que exista una especificación verificable y un conjunto de validación independiente.
+Las funciones de cálculo no se declararán aptas para proyecto sin especificación verificable, validación independiente y trazabilidad de hipótesis y resultados.
