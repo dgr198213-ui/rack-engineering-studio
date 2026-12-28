@@ -183,10 +183,10 @@ export default function App() {
       </aside>
       <section className="drawing">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setTool('select') }}>{label}</button>)}</div>
-        <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div>
+        <div className="bar"><span>{({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>Herramienta: {toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>{const boxes=project.entities.filter(e=>e.type!=="wall").map(e=>e.bounds);if(boxes.length){const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y)),maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));const el=document.querySelector(".drawing-canvas") as HTMLCanvasElement|null;if(el){const r=el.getBoundingClientRect();const z=Math.max(.005,Math.min(.5,Math.min((r.width-100)/(maxX-minX||1),(r.height-100)/(maxY-minY||1))));setScale(z);setOrigin({x:minX-50/z,y:minY-50/z})}}}}>Encuadrar</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button><span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
         <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onPan={panCanvas} onZoom={zoomCanvas}/>
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
-        <section className="print-panel">
+        <section className="print-panel"><style>{`@page { size: ${sheetSize} ${sheetOrientation}; margin: 8mm; }`}</style>
           <h3>Preparar plano / PDF</h3>
           <div className="print-fields">
             <label>Formato<select value={sheetSize} onChange={e=>setSheetSize(e.target.value as typeof sheetSize)}><option>A1</option><option>A2</option><option>A3</option><option>A4</option></select></label>
