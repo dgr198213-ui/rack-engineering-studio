@@ -7,6 +7,7 @@ export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
   selectedPartId: string | null; onSelectPart: (id: string | null) => void
+  onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
   onMove: (id: string, delta: Point) => void
 }
@@ -79,9 +80,10 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, onPlace, onSelect, onSelectPart, onMove }: Props) {
+export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, onPlace, onSelect, onSelectPart, onMove, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: string; last: Point } | null>(null)
+  const pan = useRef<{ last: Point } | null>(null)
 
   useEffect(() => {
     const canvas = ref.current
@@ -179,6 +181,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     if (tool !== 'select' && view === 'plan') onPlace(worldPoint(event))
   }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
     if (tool !== 'select') return
     const point = worldPoint(event)
     const part=hitRackPart(entities,point,Math.max(80,8/scale),view)
@@ -189,6 +192,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     if (found && view === 'plan') { drag.current = { id: found.id, last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
   }
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    if (pan.current) { const next={x:event.clientX,y:event.clientY}; onPan({x:next.x-pan.current.last.x,y:next.y-pan.current.last.y}); pan.current.last=next; return }
     if (!drag.current) return
     const point = worldPoint(event)
     const delta = { x: point.x - drag.current.last.x, y: point.y - drag.current.last.y }
@@ -196,7 +200,8 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
   }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
     drag.current = null
+    pan.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
-  return <canvas ref={ref} className={`drawing-canvas ${tool === 'select' ? 'cursor-default' : ''}`} onDoubleClick={place} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Lienzo CAD; doble clic para insertar y arrastrar para mover elementos" />
+  return <canvas ref={ref} className={`drawing-canvas ${tool === 'select' ? 'cursor-default' : ''}`} onContextMenu={event=>event.preventDefault()} onWheel={event=>{event.preventDefault();const b=event.currentTarget.getBoundingClientRect();onZoom(event.deltaY<0?1.12:1/1.12,{x:event.clientX-b.left,y:event.clientY-b.top})}} onDoubleClick={place} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Lienzo CAD; doble clic para insertar y arrastrar para mover elementos" />
 }
