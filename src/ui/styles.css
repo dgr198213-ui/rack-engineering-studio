@@ -48,3 +48,52 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
  .print-titleblock b{grid-column:1/-1;font-size:10pt}
  .print-titleblock strong{grid-column:1/-1;font-size:13pt}
 }
+
+
+.workspace-mode-tabs{display:flex;gap:6px;margin-bottom:8px}
+.workspace-mode-tabs button{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:5px;padding:8px 14px;font-size:11px;cursor:pointer}
+.workspace-mode-tabs button.active{background:#0f766e;color:#fff;border-color:#0f766e}
+.model-workspace{display:flex;flex-direction:column;flex:1;min-height:0}
+.layout-workspace{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
+.layout-toolbar,.layout-scale-controls,.layout-metadata{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:9px;background:#fff;border:1px solid #dbe2ea;border-radius:6px}
+.layout-toolbar>div{display:flex;flex-direction:column;gap:3px;margin-right:auto}
+.layout-toolbar>div b{font-size:11px;letter-spacing:.7px;color:#334155}
+.layout-toolbar small,.layout-scale-controls span,.layout-metadata>span{font-size:10px;color:#64748b}
+.layout-toolbar label,.layout-scale-controls label,.layout-metadata label{display:flex;flex-direction:column;gap:4px;font-size:10px;color:#64748b}
+.layout-toolbar select,.layout-scale-controls select,.layout-metadata input{min-width:90px;padding:7px;border:1px solid #cbd5e1;border-radius:4px;background:white;color:#1e293b;font:inherit;font-size:11px}
+.layout-scale-controls{align-items:center}
+.layout-scale-controls span{margin-left:auto}
+.sheet-scroll{flex:1;min-height:0;overflow:auto;background:#dfe5ec;padding:16px;display:flex;justify-content:center;align-items:flex-start}
+.technical-sheet{background:white;box-shadow:0 2px 12px #0f172a24;flex-shrink:0;padding:8mm;color:#172033}
+.sheet-border{height:100%;min-height:inherit;border:0.35mm solid #334155;padding:5mm;display:flex;flex-direction:column;gap:4mm}
+.sheet-caption{display:flex;justify-content:space-between;align-items:center;border-bottom:.25mm solid #94a3b8;padding-bottom:3mm;font-size:9pt}
+.sheet-caption b{letter-spacing:1px}
+.sheet-caption span{color:#475569}
+.sheet-view-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4mm;flex:1;min-height:0}
+.sheet-viewport{border:.2mm solid #64748b;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.sheet-viewport-heading{display:flex;justify-content:space-between;padding:2mm 3mm;border-bottom:.2mm solid #cbd5e1;font:7pt Arial,sans-serif;font-weight:700;color:#334155}
+.sheet-viewport-heading span{font-weight:400;color:#64748b}
+.sheet-viewport svg{display:block;width:100%;height:100%;min-height:0}
+.sheet-viewport:nth-child(3){grid-column:1/-1}
+.sheet-titleblock{display:grid;grid-template-columns:1fr 2fr 1.4fr 1.2fr 1fr 1fr;gap:0;border:.3mm solid #334155}
+.sheet-titleblock>div{display:flex;flex-direction:column;justify-content:center;gap:1mm;padding:2mm;border-right:.2mm solid #94a3b8;border-bottom:.2mm solid #cbd5e1;min-width:0}
+.sheet-titleblock small{font-size:6pt;color:#64748b}
+.sheet-titleblock b{font-size:7pt;overflow-wrap:anywhere}
+.sheet-brand{font-size:15pt;font-weight:800;letter-spacing:1px;grid-row:span 2}
+.sheet-brand small{font-size:5pt;letter-spacing:0}
+.sheet-main-title{grid-column:span 2;grid-row:span 2}
+.sheet-main-title strong{font-size:12pt}
+.sheet-disclaimer{font-size:6pt;color:#64748b;text-align:right}
+.layout-metadata{align-items:end}
+.layout-metadata label{flex:1;min-width:110px}
+.layout-metadata input{width:100%}
+@media(max-width:680px){.layout-toolbar{align-items:stretch}.layout-toolbar>div{width:100%}.layout-scale-controls span{width:100%;margin-left:0}.layout-metadata>span{width:100%}.sheet-scroll{justify-content:flex-start}}
+@media print{
+ body{background:white!important}
+ header,aside,.workspace-mode-tabs,.layout-toolbar,.layout-scale-controls,.layout-metadata{display:none!important}
+ .shell,.workspace,.drawing,.layout-workspace,.sheet-scroll{display:block!important;width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;background:white!important}
+ .model-workspace{display:none!important}
+ .technical-sheet{display:block!important;width:100%!important;height:100%!important;min-height:0!important;aspect-ratio:auto!important;padding:8mm!important;margin:0!important;box-shadow:none!important;break-after:avoid}
+ .sheet-border{height:100%!important;min-height:0!important}
+ .sheet-view-grid{min-height:0}
+}
