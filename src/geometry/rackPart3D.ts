@@ -31,7 +31,7 @@ function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
     : { x: cross.x / quaternionLength, y: cross.y / quaternionLength, z: cross.z / quaternionLength, w: w / quaternionLength }
   return {
     length,
-    direction, { x: dx / length, y: dy / length, z: dz / length },
+    direction,
     orientation,
     midpoint: {
       x: (axis.start.x + axis.end.x) / 2,
