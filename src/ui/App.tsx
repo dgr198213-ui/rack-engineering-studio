@@ -55,7 +55,8 @@ export default function App() {
   function patchSectionProfile(shape: string) {
     if (!selectedPart) return
     if (shape === 'none') { patchPart({ sectionProfile: undefined }); return }
-    const base = { widthMm: selectedPart.width, depthMm: selectedPart.depth, thicknessMm: 2, provenance: 'generic-illustrative' as const, manufacturer: null }
+    const isLongitudinal = selectedPart.kind === 'beam' || selectedPart.kind === 'horizontal'
+    const base = { widthMm: isLongitudinal ? selectedPart.depth : selectedPart.width, depthMm: isLongitudinal ? selectedPart.height : selectedPart.depth, thicknessMm: 2, provenance: 'generic-illustrative' as const, manufacturer: null }
     if (shape === 'c-channel') patchPart({ sectionProfile: { ...base, shape: 'c-channel', lipMm: 12 } })
     else if (shape === 'rectangular-hollow') patchPart({ sectionProfile: { ...base, shape: 'rectangular-hollow' } })
     else if (shape === 'angle') patchPart({ sectionProfile: { ...base, shape: 'angle' } })
