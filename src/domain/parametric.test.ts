@@ -37,6 +37,14 @@ describe('conventional rack parametric definition', () => {
     expect(quantities.byKind.beam).toBe(24)
     expect(quantities.byKind.pallet).toBe(24)
   })
+  it('includes the outer upright and base plate extents in the system bounds', () => {
+    const rack = createConventionalRack(validInput, 'rack-bounds')
+    expect(rack.bounds.x).toBe(-45)
+    expect(rack.bounds.y).toBe(-45)
+    expect(rack.bounds.width).toBe(validInput.bayCount * validInput.bayWidthMm + 90)
+    expect(rack.bounds.height).toBe(validInput.depthMm + 90)
+  })
+
   it('generates explicit 3D endpoints for each alternating frame diagonal', () => {
     const rack = createConventionalRack(validInput, 'rack-geometry')
     const diagonals = rack.parts.filter(part => part.kind === 'diagonal')
