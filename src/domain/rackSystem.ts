@@ -37,6 +37,19 @@ function makeParts(input:RackInput):RackPart[]{
    for(let p=0;p<palletsPerLevel;p++)add('pallet',`Palet vano ${bay+1} nivel ${level+1} posición ${p+1}`,x+slot*p+(slot-pw)/2,(depthMm-pd)/2,z+beamHeight,pw,pd,120)
   }
  }
+ // Keep beam-to-frame topology explicit without inventing manufacturer hook geometry.
+ for (const beam of parts.filter(part => part.kind === 'beam')) {
+  const match = beam.name.match(/Larguero vano (\\d+) nivel (\\d+) (frente|fondo)/)
+  if (!match) continue
+  const bay = Number(match[1])
+  const side = match[3]
+  const left = parts.find(part => part.kind === 'upright' && part.name === `Montante ${bay} ${side}`)
+  const right = parts.find(part => part.kind === 'upright' && part.name === `Montante ${bay + 1} ${side}`)
+  if (left && right) beam.connections = [
+   { targetPartId: left.id, role: 'beam-end-left', family: 'generic-beam-to-upright', manufacturerDetail: 'unspecified' },
+   { targetPartId: right.id, role: 'beam-end-right', family: 'generic-beam-to-upright', manufacturerDetail: 'unspecified' },
+  ]
+ }
  return parts
 }
 export function createConventionalRack(input:RackInput,id:string):RackSystem{const post=Math.max(70,input.uprightWidthMm);return{id,name:'Sistema convencional',layerId:'equipment',type:'rackSystem',bounds:{x:input.x-post/2,y:input.y-post/2,width:input.bayCount*input.bayWidthMm+post,height:input.depthMm+post},bayCount:input.bayCount,bayWidthMm:input.bayWidthMm,depthMm:input.depthMm,heightMm:input.heightMm,levels:input.levels,palletsPerLevel:input.palletsPerLevel,palletWidthMm:input.palletWidthMm,palletDepthMm:input.palletDepthMm,uprightWidthMm:input.uprightWidthMm,bracePanels:input.bracePanels,includeAnchors:input.includeAnchors,includeProtectors:input.includeProtectors,parts:makeParts(input)}}
