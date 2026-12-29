@@ -8,6 +8,7 @@ export type RackAssembly3D = {
   systemId: string
   units: 'mm'
   components: PartGeometry3D[]
+  connectionCount: number
   bounds: Bounds3D
 }
 
@@ -17,6 +18,21 @@ export function buildRackAssembly3D(system: RackSystem): RackAssembly3D {
   for (const part of system.parts) {
     if (ids.has(part.id)) throw new Error(`Duplicate rack part id: ${part.id}`)
     ids.add(part.id)
+  }
+
+  const partById = new Map(system.parts.map(part => [part.id, part]))
+  let connectionCount = 0
+  for (const part of system.parts) {
+    const roles = new Set<string>()
+    for (const connection of part.connections ?? []) {
+      if (roles.has(connection.role)) throw new Error('Part ' + part.id + ' has duplicate connection role: ' + connection.role)
+      roles.add(connection.role)
+      const target = partById.get(connection.targetPartId)
+      if (!target) throw new Error('Part ' + part.id + ' references missing connection target: ' + connection.targetPartId)
+      if (target.id === part.id) throw new Error('Part ' + part.id + ' cannot connect to itself')
+      if (connection.family === 'generic-beam-to-upright' && target.kind !== 'upright') throw new Error('Beam connection from ' + part.id + ' must target an upright')
+      connectionCount += 1
+    }
   }
 
   const components = rackPartsToGeometry3D(system.parts)
@@ -49,6 +65,7 @@ export function buildRackAssembly3D(system: RackSystem): RackAssembly3D {
     systemId: system.id,
     units: 'mm',
     components,
+    connectionCount,
     bounds: {
       min,
       max,
