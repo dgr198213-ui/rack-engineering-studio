@@ -16,7 +16,7 @@ export default function Rack3DView({ system, selectedPartId, onSelectPart }: Pro
   const drag = useRef<{ x: number; yaw: number } | null>(null)
   const assembly = useMemo(() => buildRackAssembly3D(system), [system])
   const points = useMemo(() => {
-    const raw: { partId: string; kind: string; points: Projected[]; axis?: [Projected, Projected] }[] = []
+    const raw: { partId: string; kind: string; points: Projected[]; axis?: [Projected, Projected]; profileEdges?: Array<[Projected, Projected]> }[] = []
     const project = (p: Vec3): Projected => {
       const x = p.x - (assembly.bounds.min.x + assembly.bounds.max.x) / 2
       const y = p.y - (assembly.bounds.min.y + assembly.bounds.max.y) / 2
@@ -33,13 +33,15 @@ export default function Rack3DView({ system, selectedPartId, onSelectPart }: Pro
         {x:o.x+s.x,y:o.y+s.y,z:o.z+s.z}, {x:o.x,y:o.y+s.y,z:o.z+s.z},
       ]
       raw.push({ partId: part.partId, kind: part.kind, points: corners.map(project),
-        ...(part.axis ? { axis: [project(part.axis.start), project(part.axis.end)] as [Projected, Projected] } : {}) })
+        ...(part.axis ? { axis: [project(part.axis.start), project(part.axis.end)] as [Projected, Projected] } : {}),
+        ...(part.profileEdges ? { profileEdges: part.profileEdges.map(edge => [project(edge.start), project(edge.end)] as [Projected, Projected]) } : {}) })
     }
-    const all = raw.flatMap(p => [...p.points, ...(p.axis ?? [])])
+    const all = raw.flatMap(p => [...p.points, ...(p.axis ?? []), ...(p.profileEdges ?? []).flat()])
     const minX = Math.min(...all.map(p=>p.x)), maxX = Math.max(...all.map(p=>p.x))
     const minY = Math.min(...all.map(p=>p.y)), maxY = Math.max(...all.map(p=>p.y))
     const scale = Math.min(820 / Math.max(1,maxX-minX), 490 / Math.max(1,maxY-minY)) * zoom
-    return raw.map(part => ({ ...part, points: part.points.map(p=>({x:450+(p.x-(minX+maxX)/2)*scale,y:285+(p.y-(minY+maxY)/2)*scale})), axis: part.axis?.map(p=>({x:450+(p.x-(minX+maxX)/2)*scale,y:285+(p.y-(minY+maxY)/2)*scale})) as [Projected,Projected] | undefined }))
+    const screen = (p: Projected) => ({x:450+(p.x-(minX+maxX)/2)*scale,y:285+(p.y-(minY+maxY)/2)*scale})
+    return raw.map(part => ({ ...part, points: part.points.map(screen), axis: part.axis?.map(screen) as [Projected,Projected] | undefined, profileEdges: part.profileEdges?.map(edge => edge.map(screen) as [Projected,Projected]) }))
   }, [assembly, yaw, zoom])
   function pointerDown(event: PointerEvent<SVGSVGElement>) {
     drag.current = { x: event.clientX, yaw }
@@ -61,8 +63,8 @@ export default function Rack3DView({ system, selectedPartId, onSelectPart }: Pro
         const picked = part.partId === selectedPartId
         const fill = colors[part.kind] ?? '#64748b'
         return <g key={part.partId} onClick={()=>onSelectPart(part.partId)} style={{cursor:'pointer'}}>
-          {edges.map(([a,b],i)=><line key={i} x1={part.points[a].x} y1={part.points[a].y} x2={part.points[b].x} y2={part.points[b].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.15} opacity={part.kind==='pallet'?.38:.86}/>)}
-          {part.axis && <line x1={part.axis[0].x} y1={part.axis[0].y} x2={part.axis[1].x} y2={part.axis[1].y} stroke={picked?'#db2777':'#0f172a'} strokeWidth={picked?4:2.5} />}
+          {part.profileEdges?.length ? part.profileEdges.map((edge,i)=><line key={`profile-${i}`} x1={edge[0].x} y1={edge[0].y} x2={edge[1].x} y2={edge[1].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.6}/>) : edges.map(([a,b],i)=><line key={i} x1={part.points[a].x} y1={part.points[a].y} x2={part.points[b].x} y2={part.points[b].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.15} opacity={part.kind==='pallet'?.38:.86}/>)}
+          {part.axis && !part.profileEdges?.length && <line x1={part.axis[0].x} y1={part.axis[0].y} x2={part.axis[1].x} y2={part.axis[1].y} stroke={picked?'#db2777':'#0f172a'} strokeWidth={picked?4:2.5} />}
         </g>
       })}
     </svg>
