@@ -44,6 +44,9 @@ src/
   ui/
 ```
 
+## Requisitos funcionales derivados de referencia técnica
+La especificación independiente `docs/SHELVsoft_REFERENCE_SPEC.md` concreta el flujo de proyecto, los requisitos de cada motor, el esquema de trazabilidad, el contenido de informes, los niveles de validación y los criterios de liberación. Es una especificación propia basada en análisis autorizado de un informe de ejemplo; no implica que las capacidades avanzadas estén implementadas. En particular, el análisis espacial, las uniones semirrígidas y los efectos de segundo orden son objetivos por validar, no capacidades actuales.
+
 ## Secuencia de integración
 1. Congelar contratos y reforzar pruebas del modelo existente.
 2. Completar capacidades CAD 2D: capas, cotas, historial, distribución y exportación.
