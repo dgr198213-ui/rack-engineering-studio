@@ -57,6 +57,14 @@ describe('rack 3D assembly', () => {
     expect(assembly.bounds.size.z).toBe(6000)
   })
 
+
+  it('includes exact accessory mesh extents in assembly bounds', () => {
+    const plate = { id: 'plate', name: 'Placa', kind: 'basePlate' as const, x: -40, y: -30, z: 0, width: 120, depth: 100, height: 12 }
+    const assembly = buildRackAssembly3D({ ...system, parts: [plate] })
+    expect(assembly.bounds.min).toEqual({ x: -40, y: -30, z: 0 })
+    expect(assembly.bounds.max).toEqual({ x: 80, y: 70, z: 12 })
+  })
+
   it('rejects empty assemblies and duplicate part identifiers', () => {
     expect(() => buildRackAssembly3D({ ...system, parts: [] })).toThrow(/no parts/)
     expect(() => buildRackAssembly3D({ ...system, parts: [system.parts[0], system.parts[0]] })).toThrow(/Duplicate/)
