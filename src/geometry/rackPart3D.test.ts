@@ -16,15 +16,27 @@ describe('renderer-neutral rack part geometry', () => {
     })
   })
 
-  it('preserves explicit diagonal axes', () => {
+  it('derives a normalized frame for diagonal axes', () => {
     const diagonal: RackPart = {
       ...upright, id: 'diagonal-1', kind: 'diagonal',
       axis: { start: { x: 100, y: 0, z: 0 }, end: { x: 100, y: 1000, z: 3000 } },
     }
-    const geometry = rackPartToGeometry3D(diagonal)\n    expect(geometry.axis).toEqual(diagonal.axis)\n    expect(geometry.axisFrame?.length).toBeCloseTo(Math.hypot(1000, 3000))\n    expect(geometry.axisFrame?.direction.x).toBe(0)\n    expect(geometry.axisFrame?.direction.y).toBeCloseTo(1 / Math.sqrt(10))\n    expect(geometry.axisFrame?.direction.z).toBeCloseTo(3 / Math.sqrt(10))\n    expect(geometry.axisFrame?.midpoint).toEqual({ x: 100, y: 500, z: 1500 })
+    const geometry = rackPartToGeometry3D(diagonal)
+    expect(geometry.axis).toEqual(diagonal.axis)
+    expect(geometry.axisFrame?.length).toBeCloseTo(Math.hypot(1000, 3000))
+    expect(geometry.axisFrame?.direction.x).toBe(0)
+    expect(geometry.axisFrame?.direction.y).toBeCloseTo(1 / Math.sqrt(10))
+    expect(geometry.axisFrame?.direction.z).toBeCloseTo(3 / Math.sqrt(10))
+    expect(geometry.axisFrame?.midpoint).toEqual({ x: 100, y: 500, z: 1500 })
   })
 
-  it('rejects a zero-length axis', () => {\n    expect(() => rackPartToGeometry3D({\n      ...upright, axis: { start: { x: 1, y: 2, z: 3 }, end: { x: 1, y: 2, z: 3 } },\n    })).toThrow(/non-zero length/)\n  })\n\n  it('converts collections without changing their order', () => {
+  it('rejects a zero-length axis', () => {
+    expect(() => rackPartToGeometry3D({
+      ...upright, axis: { start: { x: 1, y: 2, z: 3 }, end: { x: 1, y: 2, z: 3 } },
+    })).toThrow(/non-zero length/)
+  })
+
+  it('converts collections without changing their order', () => {
     expect(rackPartsToGeometry3D([upright])).toHaveLength(1)
     expect(rackPartsToGeometry3D([upright])[0].partId).toBe('upright-1')
   })
