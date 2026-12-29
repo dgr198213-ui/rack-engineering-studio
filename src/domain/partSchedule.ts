@@ -13,7 +13,7 @@ const KIND_LABELS: Record<RackPart['kind'], string> = {
 
 const csvCell = (value: string | number) => {
   const text = String(value)
-  return /[",\\n\\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  return /[",;\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 export type PartScheduleRow = {
