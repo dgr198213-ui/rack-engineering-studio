@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RackSystem } from '../domain/model'
 import { buildRackAssembly3D } from './assembly3D'
+import { createConventionalRack } from '../domain/rackSystem'
 
 const system: RackSystem = {
   id: 'rack-1', name: 'Rack', layerId: 'equipment', type: 'rackSystem',
@@ -35,6 +36,17 @@ describe('rack 3D assembly', () => {
     expect(connected.connectionCount).toBe(1)
     expect(() => buildRackAssembly3D({ ...system, parts: [...system.parts, { ...beam, connections: [{ ...beam.connections[0], targetPartId: 'missing' }] }] })).toThrow(/missing connection target/)
     expect(() => buildRackAssembly3D({ ...system, parts: [...system.parts, { ...beam, connections: [{ ...beam.connections[0], targetPartId: 'diagonal-1' }] }] })).toThrow(/must target an upright/)
+  })
+  it('assembles a generated conventional rack with all beam-end references resolved', () => {
+    const rack = createConventionalRack({
+      x: 0, y: 0, bayCount: 2, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000,
+      levels: 3, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000,
+      uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: false,
+    }, 'generated-rack')
+    const assembly = buildRackAssembly3D(rack)
+    const beams = rack.parts.filter(part => part.kind === 'beam')
+    expect(assembly.connectionCount).toBe(beams.length * 2)
+    expect(assembly.components).toHaveLength(rack.parts.length)
   })
   it('rejects empty assemblies and duplicate part identifiers', () => {
     expect(() => buildRackAssembly3D({ ...system, parts: [] })).toThrow(/no parts/)
