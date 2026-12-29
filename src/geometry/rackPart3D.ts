@@ -1,0 +1,42 @@
+import type { RackPart, Vec3 } from '../domain/model'
+
+/**
+ * Neutral, renderer-independent 3D primitive derived from a parametric part.
+ * Dimensions and coordinates are millimetres. This is display geometry only:
+ * it does not define section properties, connection stiffness or resistance.
+ */
+export type PartGeometry3D = {
+  partId: string
+  kind: RackPart['kind']
+  origin: Vec3
+  size: Vec3
+  axis?: { start: Vec3; end: Vec3 }
+}
+
+export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
+  const values = [part.x, part.y, part.z, part.width, part.depth, part.height]
+  if (!values.every(Number.isFinite)) {
+    throw new Error(`Part ${part.id} contains non-finite geometry`)
+  }
+  if (part.width <= 0 || part.depth <= 0 || part.height <= 0) {
+    throw new Error(`Part ${part.id} must have positive dimensions`)
+  }
+  const axis = part.axis
+  if (axis) {
+    const axisValues = [axis.start.x, axis.start.y, axis.start.z, axis.end.x, axis.end.y, axis.end.z]
+    if (!axisValues.every(Number.isFinite)) {
+      throw new Error(`Part ${part.id} contains a non-finite axis`)
+    }
+  }
+  return {
+    partId: part.id,
+    kind: part.kind,
+    origin: { x: part.x, y: part.y, z: part.z },
+    size: { x: part.width, y: part.depth, z: part.height },
+    ...(axis ? { axis: { start: { ...axis.start }, end: { ...axis.end } } } : {}),
+  }
+}
+
+export function rackPartsToGeometry3D(parts: readonly RackPart[]): PartGeometry3D[] {
+  return parts.map(rackPartToGeometry3D)
+}
