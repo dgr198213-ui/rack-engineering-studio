@@ -26,7 +26,8 @@
 - [ ] Biblioteca trazable de perfiles y componentes.
 - [x] Definición tipada inicial del convencional y validación de parámetros geométricos.
 - [x] Despiece agrupado por tipo y dimensiones con exportación CSV.
-- [ ] Convencional robusto y probado: geometría/orientación de diagonales, uniones y reglas de fabricante pendientes.
+- [x] Geometría explícita de diagonales alternas mediante extremos 3D y representación coherente en perfil y lámina.
+- [ ] Convencional robusto y probado: uniones, reglas de fabricante, tolerancias y regresión geométrica pendientes.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
 - [ ] Reglas de configuración y validación geométrica por tipología.
 
