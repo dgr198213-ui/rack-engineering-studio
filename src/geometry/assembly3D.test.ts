@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import type { RackSystem } from '../domain/model'
+import { buildRackAssembly3D } from './assembly3D'
+
+const system: RackSystem = {
+  id: 'rack-1', name: 'Rack', layerId: 'equipment', type: 'rackSystem',
+  bounds: { x: 0, y: 0, width: 2400, height: 1100 },
+  bayCount: 1, bayWidthMm: 2400, depthMm: 1000, heightMm: 6000,
+  levels: 3, palletsPerLevel: 2, palletWidthMm: 1000, palletDepthMm: 1000,
+  uprightWidthMm: 90, bracePanels: 3, includeAnchors: false, includeProtectors: false,
+  parts: [
+    { id: 'upright-1', name: 'Montante', kind: 'upright', x: 0, y: 0, z: 0, width: 90, depth: 90, height: 6000 },
+    { id: 'diagonal-1', name: 'Diagonal', kind: 'diagonal', x: 0, y: 0, z: 0, width: 40, depth: 10, height: 1000,
+      axis: { start: { x: 10, y: 20, z: 0 }, end: { x: 10, y: 520, z: 1000 } } },
+  ],
+}
+
+describe('rack 3D assembly', () => {
+  it('builds a stable assembly from the rack-system aggregate', () => {
+    const assembly = buildRackAssembly3D(system)
+    expect(assembly.systemId).toBe(system.id)
+    expect(assembly.units).toBe('mm')
+    expect(assembly.components.map(part => part.partId)).toEqual(['upright-1', 'diagonal-1'])
+    expect(assembly.bounds.min.x).toBeLessThanOrEqual(0)
+    expect(assembly.bounds.max.z).toBeGreaterThanOrEqual(6000)
+    expect(assembly.bounds.size.z).toBe(6000)
+  })
+
+  it('rejects empty assemblies and duplicate part identifiers', () => {
+    expect(() => buildRackAssembly3D({ ...system, parts: [] })).toThrow(/no parts/)
+    expect(() => buildRackAssembly3D({ ...system, parts: [system.parts[0], system.parts[0]] })).toThrow(/Duplicate/)
+  })
+})
