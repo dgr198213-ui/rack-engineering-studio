@@ -69,6 +69,6 @@ export default function Rack3DView({ system, selectedPartId, onSelectPart }: Pro
       })}
     </svg>
     <div className="rack-3d-legend">{Object.entries(colors).map(([kind,color])=><span key={kind}><i style={{background:color}}/>{({upright:'Montante',beam:'Larguero',diagonal:'Diagonal',horizontal:'Travesaño',basePlate:'Placa base',anchor:'Anclaje',protector:'Protector',pallet:'Palé'} as Record<string,string>)[kind]}</span>)}</div>
-    <small>Arrastra horizontalmente para girar · Selecciona una pieza para abrir sus propiedades. Geometría esquemática; no representa secciones ni uniones de fabricante.</small>
+    <small>Arrastra horizontalmente para girar · Selecciona una pieza para abrir sus propiedades. Alambre 3D paramétrico cuando hay sección definida; sin caras B-Rep ni detalle certificado de fabricante.</small>
   </section>
 }
