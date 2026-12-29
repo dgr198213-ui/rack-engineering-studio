@@ -36,7 +36,8 @@
 ## 0.6 — Motor 3D
 - [ ] Prueba técnica comparativa de kernels geométricos.
 - [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.
-- [ ] Sólidos B-Rep y extrusión de perfiles paramétricos en geometría 3D.
+- [x] Extrusión alámbrica de secciones paramétricas genéricas a lo largo de ejes de miembros; selección y cotas de perfil en propiedades.
+- [ ] Sólidos B-Rep, caras, operaciones booleanas y mallado de visualización.
 - [x] Ensamblaje 3D neutro inicial con componentes, identidad y límites globales.
 - [x] Orientación normalizada de miembros a partir de sus ejes, con cuaterniones.
 - [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
