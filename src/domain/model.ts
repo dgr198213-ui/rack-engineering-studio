@@ -11,7 +11,7 @@ export type RackComponentKind = 'beam' | 'diagonal' | 'horizontal' | 'basePlate'
 export type RackComponent = Base & { type: 'rackComponent'; componentKind: RackComponentKind; bounds: Rect; thicknessMm: number }
 export type RackPartKind = 'upright' | 'beam' | 'diagonal' | 'horizontal' | 'basePlate' | 'anchor' | 'protector' | 'pallet'
 export type Vec3 = { x: number; y: number; z: number }
-export type RackPart = { id: string; name: string; kind: RackPartKind; x: number; y: number; z: number; width: number; depth: number; height: number; axis?: { start: Vec3; end: Vec3 } }
+export type RackPartConnection = { targetPartId: string; role: 'beam-end-left' | 'beam-end-right'; family: 'generic-beam-to-upright'; manufacturerDetail: 'unspecified' }\nexport type RackPart = { id: string; name: string; kind: RackPartKind; x: number; y: number; z: number; width: number; depth: number; height: number; axis?: { start: Vec3; end: Vec3 }; connections?: RackPartConnection[] }
 export type RackSystem = Base & { type: 'rackSystem'; parts: RackPart[]; bounds: Rect; bayCount: number; bayWidthMm: number; depthMm: number; heightMm: number; levels: number; palletsPerLevel: number; palletWidthMm: number; palletDepthMm: number; uprightWidthMm: number; bracePanels: number; includeAnchors: boolean; includeProtectors: boolean }
 export type Entity = Wall | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }
