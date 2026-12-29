@@ -37,6 +37,23 @@ describe('conventional rack parametric definition', () => {
     expect(quantities.byKind.beam).toBe(24)
     expect(quantities.byKind.pallet).toBe(24)
   })
+  it('links every beam end to its supporting upright without assuming connector geometry', () => {
+    const rack = createConventionalRack(validInput, 'rack-connections')
+    const beams = rack.parts.filter(part => part.kind === 'beam')
+    const partIds = new Set(rack.parts.map(part => part.id))
+    expect(beams).toHaveLength(validInput.bayCount * validInput.levels * 2)
+    for (const beam of beams) {
+      expect(beam.connections).toHaveLength(2)
+      expect(beam.connections?.map(connection => connection.role)).toEqual(['beam-end-left', 'beam-end-right'])
+      expect(beam.connections?.every(connection =>
+        connection.family === 'generic-beam-to-upright' &&
+        connection.manufacturerDetail === 'unspecified' &&
+        partIds.has(connection.targetPartId) &&
+        rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'upright',
+      )).toBe(true)
+    }
+  })
+
   it('includes the outer upright and base plate extents in the system bounds', () => {
     const rack = createConventionalRack(validInput, 'rack-bounds')
     expect(rack.bounds.x).toBe(-45)
