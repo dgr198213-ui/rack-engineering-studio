@@ -37,11 +37,12 @@
 - [ ] Prueba técnica comparativa de kernels geométricos.
 - [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.
 - [x] Extrusión alámbrica de secciones paramétricas genéricas a lo largo de ejes de miembros; selección y cotas de perfil en propiedades.
-- [ ] Sólidos B-Rep, caras, operaciones booleanas y mallado de visualización.
+- [x] Generación de mallas trianguladas cerradas desde perfiles C, L y tubo rectangular, con tapas y caras laterales.
+- [x] Validación de mallas: índices, vértices finitos, triángulos no degenerados y aristas manifold.
+- [ ] Kernel B-Rep, superficies exactas, operaciones booleanas y exportación CAD sólida.
 - [x] Ensamblaje 3D neutro inicial con componentes, identidad y límites globales.
 - [x] Orientación normalizada de miembros a partir de sus ejes, con cuaterniones.
-- [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
-- [x] Visor isométrico inicial integrado en el espacio de modelo, con giro, zoom y selección de piezas.
+- [x] Visor isométrico inicial integrado en el espacio de modelo, con giro, zoom, selección y sombreado de caras trianguladas.
 - [ ] Vistas y exportaciones 3D neutras.
 - [ ] Revisión de licencias y estrategia web/servidor/desktop.
 
