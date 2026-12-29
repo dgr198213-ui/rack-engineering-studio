@@ -111,3 +111,9 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
 .rack-3d-panel>small{padding:0 14px 10px;color:#64748b;font-size:11px}
 .empty-3d{display:grid;place-items:center;min-height:420px;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:24px;text-align:center}
 @media(max-width:760px){.rack-3d-svg{min-height:300px}.rack-3d-toolbar{align-items:flex-start}.rack-3d-toolbar>span{width:100%}}
+
+
+.section-profile-editor{margin:12px 0;padding:12px;border:1px solid #dbe3ec;border-radius:7px;background:#f8fafc}
+.section-profile-editor h4{margin:0 0 9px;font-size:13px;color:#334155}
+.section-profile-editor .hint{font-size:11px;line-height:1.45;color:#64748b;margin:8px 0 0}
+.section-profile-editor .property-grid{margin:8px 0}
