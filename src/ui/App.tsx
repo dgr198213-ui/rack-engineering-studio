@@ -3,6 +3,7 @@ import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import SheetLayout from './SheetLayout'
 import { createProject, type Entity, type Point, type Project, type RackSystem } from '../domain/model'
 import { createConventionalRack, regenerateRackSystem } from '../domain/rackSystem'
+import { validateConventionalRack } from '../domain/parametric'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 
 const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector' }
@@ -34,6 +35,8 @@ export default function App() {
   }
 
   function addRackSystem() {
+    const issues = validateConventionalRack({ ...rackConfig, x: 0, y: 0 })
+    if (issues.length) { setStatus(issues.map(issue => issue.message).join(' ')); return }
     const id = crypto.randomUUID()
     const system = createConventionalRack({ ...rackConfig, x: 0, y: 0 }, id)
     system.name = `Convencional ${project.entities.filter(e => e.type === 'rackSystem').length + 1}`
