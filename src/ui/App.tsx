@@ -92,7 +92,19 @@ export default function App() {
     update(current => ({ ...current, entities: current.entities.map(entity => entity.id === selected.id ? { ...entity, ...patch } as Entity : entity) }))
   }
 
-  function exportPartSchedule(system: RackSystem) {\n    const csv = partScheduleToCsv(buildPartSchedule(system.parts))\n    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })\n    const url = URL.createObjectURL(blob)\n    const anchor = document.createElement('a')\n    anchor.href = url\n    anchor.download = `${system.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-despiece.csv`\n    anchor.click()\n    URL.revokeObjectURL(url)\n    setStatus('Despiece CSV exportado')\n  }\n\n  function exportProject() {
+  function exportPartSchedule(system: RackSystem) {
+    const csv = partScheduleToCsv(buildPartSchedule(system.parts))
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${system.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-despiece.csv`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setStatus('Despiece CSV exportado')
+  }
+
+  function exportProject() {
     const data = { ...project, name: projectName.trim() || 'Proyecto sin nombre' }
     const blob = new Blob([serializeProject(data)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
