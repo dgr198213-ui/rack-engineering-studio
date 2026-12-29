@@ -1,4 +1,5 @@
-import type { RackInput, RackSystem } from './rackSystem'
+import type { RackInput } from './rackSystem'
+import type { RackPart, RackSystem } from './model'
 
 export type ParametricIssue = {
   code: string
