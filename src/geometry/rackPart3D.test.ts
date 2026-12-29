@@ -28,6 +28,15 @@ describe('renderer-neutral rack part geometry', () => {
     expect(geometry.axisFrame?.direction.y).toBeCloseTo(1 / Math.sqrt(10))
     expect(geometry.axisFrame?.direction.z).toBeCloseTo(3 / Math.sqrt(10))
     expect(geometry.axisFrame?.midpoint).toEqual({ x: 100, y: 500, z: 1500 })
+    expect(geometry.axisFrame?.orientation.w).toBeGreaterThan(0)
+    expect(Math.hypot(geometry.axisFrame!.orientation.x, geometry.axisFrame!.orientation.y, geometry.axisFrame!.orientation.z, geometry.axisFrame!.orientation.w)).toBeCloseTo(1)
+  })
+
+  it('handles an axis pointing in the negative Z direction', () => {
+    const geometry = rackPartToGeometry3D({
+      ...upright, axis: { start: { x: 0, y: 0, z: 10 }, end: { x: 0, y: 0, z: -10 } },
+    })
+    expect(geometry.axisFrame?.orientation).toEqual({ x: 1, y: 0, z: 0, w: 0 })
   })
 
   it('rejects a zero-length axis', () => {
