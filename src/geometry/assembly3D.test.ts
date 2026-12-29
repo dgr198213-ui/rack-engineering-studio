@@ -48,6 +48,15 @@ describe('rack 3D assembly', () => {
     expect(assembly.connectionCount).toBe(beams.length * 2)
     expect(assembly.components).toHaveLength(rack.parts.length)
   })
+
+  it('includes extruded generic section wireframes in assembly bounds', () => {
+    const profiled = { ...system.parts[0], sectionProfile: { shape: 'c-channel' as const, widthMm: 120, depthMm: 100, thicknessMm: 3, lipMm: 15, provenance: 'generic-illustrative' as const, manufacturer: null } }
+    const assembly = buildRackAssembly3D({ ...system, parts: [profiled] })
+    expect(assembly.bounds.min.x).toBeLessThan(0)
+    expect(assembly.bounds.max.x).toBeGreaterThan(90)
+    expect(assembly.bounds.size.z).toBe(6000)
+  })
+
   it('rejects empty assemblies and duplicate part identifiers', () => {
     expect(() => buildRackAssembly3D({ ...system, parts: [] })).toThrow(/no parts/)
     expect(() => buildRackAssembly3D({ ...system, parts: [system.parts[0], system.parts[0]] })).toThrow(/Duplicate/)
