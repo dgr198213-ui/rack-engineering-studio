@@ -1,10 +1,12 @@
 import type { RackPart, RackSystem } from './model'
+import { createFrameBracing } from '../geometry/rackFrame'
 export type RackInput=Omit<RackSystem,'id'|'name'|'layerId'|'type'|'bounds'|'parts'>&{x:number;y:number}
 function makeParts(input:RackInput):RackPart[]{
  const parts: RackPart[]=[]
  const add=(kind:RackPart['kind'],name:string,x:number,y:number,z:number,width:number,depth:number,height:number)=>parts.push({id:`${kind}-${parts.length+1}`,kind,name,x,y,z,width,depth,height})
  const {bayCount,bayWidthMm,depthMm,heightMm,levels,uprightWidthMm,palletsPerLevel,palletWidthMm,palletDepthMm}=input
  const post=Math.max(70,uprightWidthMm),frontY=depthMm-post,beamDepth=100,beamHeight=120,base=160
+ const braceSegments=createFrameBracing(depthMm,heightMm,post,input.bracePanels)
  // Each frame is two uprights, two footplates and its bracing in the depth/height plane.
  for(let frame=0;frame<=bayCount;frame++){
   const x=frame*bayWidthMm
@@ -13,11 +15,14 @@ function makeParts(input:RackInput):RackPart[]{
    add('basePlate',`Placa base ${frame+1} ${side}`,x-post/2,y-post/2,0,base,base,12)
    if(input.includeAnchors)for(const ax of [x-post/2+25,x+post/2-25])add('anchor',`Anclaje ${frame+1} ${side}`,ax-12,y+post/2-12,0,24,24,45)
   }
-  for(let panel=0;panel<input.bracePanels;panel++){
-   const z0=panel*heightMm/input.bracePanels,z1=(panel+1)*heightMm/input.bracePanels
-   const y0=post/2,y1=depthMm-post/2
-   add('diagonal',`Diagonal bastidor ${frame+1} ${panel+1}`,x-post/4,y0,z0,post/2,Math.abs(y1-y0),Math.abs(z1-z0))
-   add('horizontal',`Travesaño bastidor ${frame+1} ${panel+1}`,x-post/2,y0,(z0+z1)/2-25,post,depthMm-post,50)
+  for(let panel=0;panel<braceSegments.length;panel++){
+   const segment=braceSegments[panel]
+   const start={x,y:segment.start.x,z:segment.start.y}
+   const end={x,y:segment.end.x,z:segment.end.y}
+   add('diagonal',`Diagonal bastidor ${frame+1} ${panel+1}`,x-post/4,Math.min(start.y,end.y),Math.min(start.z,end.z),post/2,Math.abs(end.y-start.y),Math.abs(end.z-start.z))
+   parts[parts.length-1].axis={start,end}
+   const midZ=(segment.start.y+segment.end.y)/2
+   add('horizontal',`Travesaño bastidor ${frame+1} ${panel+1}`,x-post/2,post/2,midZ-25,post,depthMm-post,50)
   }
   if(input.includeProtectors&&frame>0)add('protector',`Protector ${frame+1}`,x-post/2,frontY-post/2,0,post+180,post+100,450)
  }
