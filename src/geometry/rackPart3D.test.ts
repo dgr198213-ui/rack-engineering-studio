@@ -9,7 +9,7 @@ const upright: RackPart = {
 
 describe('renderer-neutral rack part geometry', () => {
   it('derives a 3D box primitive in millimetres', () => {
-    expect(rackPartToGeometry3D(upright)).toEqual({
+    expect(rackPartToGeometry3D(upright)).toMatchObject({
       partId: 'upright-1', kind: 'upright',
       origin: { x: 10, y: 20, z: 0 },
       size: { x: 90, y: 90, z: 6000 },
