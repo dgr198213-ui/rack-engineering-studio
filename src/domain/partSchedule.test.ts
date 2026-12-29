@@ -17,6 +17,6 @@ describe('parametric part schedule', () => {
   it('exports semicolon-separated UTF-8 CSV with a BOM', () => {
     const csv = partScheduleToCsv(buildPartSchedule(parts))
     expect(csv.startsWith('\uFEFFTipo;Descripción;Cantidad')).toBe(true)
-    expect(csv).toContain('Montante;2;90;90;6000')
+    expect(csv).toContain('upright;Montante;2;90;90;6000')
   })
 })
