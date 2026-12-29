@@ -23,7 +23,8 @@
 
 ## 0.5 — Motor paramétrico
 - [ ] Separar definiciones, parámetros y generadores de la interfaz.
-- [ ] Biblioteca trazable de perfiles y componentes.
+- [x] Definiciones paramétricas iniciales de secciones C, tubo rectangular y angular L, con contornos 2D y procedencia genérica explícita.
+- [ ] Biblioteca trazable de perfiles y componentes de fabricante.
 - [x] Definición tipada inicial del convencional y validación de parámetros geométricos.
 - [x] Despiece agrupado por tipo y dimensiones con exportación CSV.
 - [x] Geometría explícita de diagonales alternas mediante extremos 3D y representación coherente en perfil y lámina.
@@ -35,7 +36,7 @@
 ## 0.6 — Motor 3D
 - [ ] Prueba técnica comparativa de kernels geométricos.
 - [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.
-- [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
+- [ ] Sólidos B-Rep y extrusión de perfiles paramétricos en geometría 3D.
 - [x] Ensamblaje 3D neutro inicial con componentes, identidad y límites globales.
 - [x] Orientación normalizada de miembros a partir de sus ejes, con cuaterniones.
 - [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
