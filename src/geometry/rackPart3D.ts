@@ -24,6 +24,7 @@ export type PartGeometry3D = {
   sectionContours?: Vec3[][]
   profileEdges?: Array<{ start: Vec3; end: Vec3 }>
   solidMesh?: SolidMesh3D
+  solidSource?: 'profile-extrusion' | 'box-envelope' | 'cylinder-envelope'
 }
 
 function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
@@ -239,6 +240,66 @@ export function validateSolidMesh(mesh: Pick<SolidMesh3D,'vertices'|'triangles'>
   return [...new Set(issues)]
 }
 
+
+function makeBoxMesh(origin: Vec3, size: Vec3): SolidMesh3D {
+  const x=origin.x,y=origin.y,z=origin.z,dx=size.x,dy=size.y,dz=size.z
+  const vertices:Vec3[]=[
+    {x,y,z},{x:x+dx,y,z},{x:x+dx,y:y+dy,z},{x,y:y+dy,z},
+    {x,y,z:z+dz},{x:x+dx,y,z:z+dz},{x:x+dx,y:y+dy,z:z+dz},{x,y:y+dy,z:z+dz},
+  ]
+  const triangles:Array<[number,number,number]>=[
+    [0,2,1],[0,3,2],[4,5,6],[4,6,7],
+    [0,1,5],[0,5,4],[1,2,6],[1,6,5],
+    [2,3,7],[2,7,6],[3,0,4],[3,4,7],
+  ]
+  const mesh:SolidMesh3D={vertices,triangles,closed:true,representation:'triangulated-boundary-mesh'}
+  const issues=validateSolidMesh(mesh)
+  if(issues.length) throw new Error('Box mesh is invalid: '+issues.join('; '))
+  return mesh
+}
+
+/** Generic cylindrical envelope only; it is not an anchor-bolt or thread model. */
+function makeCylinderMesh(center: Vec3, radius: number, height: number, segments=16): SolidMesh3D {
+  if(![center.x,center.y,center.z,radius,height].every(Number.isFinite)||radius<=0||height<=0||!Number.isInteger(segments)||segments<8) {
+    throw new Error('Cylinder dimensions or tessellation are invalid')
+  }
+  const vertices:Vec3[]=[]
+  for(const z of [center.z,center.z+height]){
+    for(let i=0;i<segments;i++){
+      const angle=2*Math.PI*i/segments
+      vertices.push({x:center.x+radius*Math.cos(angle),y:center.y+radius*Math.sin(angle),z})
+    }
+  }
+  const bottomCenter=vertices.length
+  vertices.push({x:center.x,y:center.y,z:center.z})
+  const topCenter=vertices.length
+  vertices.push({x:center.x,y:center.y,z:center.z+height})
+  const triangles:Array<[number,number,number]>=[]
+  for(let i=0;i<segments;i++){
+    const next=(i+1)%segments,top=i+segments,topNext=next+segments
+    triangles.push([i,next,topNext],[i,topNext,top])
+    triangles.push([bottomCenter,next,i],[topCenter,top,topNext])
+  }
+  const mesh:SolidMesh3D={vertices,triangles,closed:true,representation:'triangulated-boundary-mesh'}
+  const issues=validateSolidMesh(mesh)
+  if(issues.length) throw new Error('Cylinder mesh is invalid: '+issues.join('; '))
+  return mesh
+}
+
+function makeEnvelopeMesh(part: RackPart): {mesh:SolidMesh3D;source:'box-envelope'|'cylinder-envelope'} | undefined {
+  if(part.kind==='basePlate'||part.kind==='protector'||part.kind==='pallet'){
+    return {mesh:makeBoxMesh({x:part.x,y:part.y,z:part.z},{x:part.width,y:part.depth,z:part.height}),source:'box-envelope'}
+  }
+  if(part.kind==='anchor'){
+    return {mesh:makeCylinderMesh(
+      {x:part.x+part.width/2,y:part.y+part.depth/2,z:part.z},
+      Math.min(part.width,part.depth)/2,
+      part.height,
+    ),source:'cylinder-envelope'}
+  }
+  return undefined
+}
+
 export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
   const values = [part.x, part.y, part.z, part.width, part.depth, part.height]
   if (!values.every(Number.isFinite)) throw new Error(`Part ${part.id} contains non-finite geometry`)
@@ -252,6 +313,7 @@ export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
   }
   const sectionContours = part.sectionProfile ? createSectionContours(part.sectionProfile) : undefined
   const axisFrame = axis ? deriveAxisFrame(part.id, axis) : undefined
+  const envelope = !sectionContours ? makeEnvelopeMesh(part) : undefined
   return {
     partId: part.id,
     kind: part.kind,
@@ -262,7 +324,8 @@ export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
       axis: { start: { ...axis.start }, end: { ...axis.end } },
       axisFrame,
     } : {}),
-    ...(sectionContours && axisFrame ? { profileEdges: buildProfileWireframe(part, axisFrame, sectionContours), solidMesh: makeExtrudedMesh(part, axisFrame, sectionContours) } : {}),
+    ...(sectionContours && axisFrame ? { profileEdges: buildProfileWireframe(part, axisFrame, sectionContours), solidMesh: makeExtrudedMesh(part, axisFrame, sectionContours), solidSource: 'profile-extrusion' as const } : {}),
+    ...(envelope ? { solidMesh: envelope.mesh, solidSource: envelope.source } : {}),
   }
 }
 
