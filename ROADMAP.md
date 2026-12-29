@@ -1,27 +1,47 @@
 # Hoja de ruta
 
-## 0.2 — Editor geométrico
+## 0.3 — Base CAD y sistema convencional
 - [x] Cuadrícula, coordenadas en milímetros, entidades de edificio y selección/movimiento.
-- [x] Componentes geométricos independientes y persistencia JSON.
+- [x] Generador preliminar de conjunto convencional y piezas geométricas.
+- [x] Planta, alzado frontal y perfil lateral desde el mismo agregado.
+- [x] Navegación básica y composición de láminas A1–A4.
+- [x] Contratos iniciales de integración de los cuatro motores.
+- [ ] Pruebas de regresión y robustez del modelo y del editor.
 
-## 0.3 — Sistema paramétrico y vistas coordinadas
-- [x] Generador de conjunto convencional con vanos, niveles, palets, dimensiones, arriostramiento, símbolos de anclajes y protecciones.
-- [x] Planta, alzado frontal y perfil lateral derivados del mismo agregado.
-- [x] Edición de parámetros del conjunto y persistencia/validación JSON.
-- [ ] Despiece automático con cantidades y referencias de componentes.
-- [ ] Herramientas CAD avanzadas, capas, deshacer/rehacer, zoom y exportación vectorial.
-- [ ] Duplicación rápida de filas y distribución automática en nave.
+## 0.4 — Motor 2D
+- [ ] Capas operativas: visibilidad, bloqueo, orden y asignación de entidades.
+- [ ] Deshacer/rehacer y selección múltiple.
+- [ ] Cotas lineales, alineadas y angulares editables.
+- [ ] Edición libre de viewports, escalas y cajetines.
+- [ ] Exportación DXF y PDF directa, además de SVG/PNG.
+- [ ] Distribución de filas, pasillos y zonas con reglas configurables.
 
-## 0.4 — Biblioteca y tipologías
-- [ ] Importación/normalización de bloques DWG/DXF y biblioteca de perfiles.
-- [ ] Componentes de fabricantes con trazabilidad de fuente, revisión y estado de validación.
+## 0.5 — Motor paramétrico
+- [ ] Separar definiciones, parámetros y generadores de la interfaz.
+- [ ] Biblioteca trazable de perfiles y componentes.
+- [ ] Convencional robusto y probado.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
-- [ ] Modelo 3D navegable y exportaciones CAD.
+- [ ] Reglas de configuración y validación geométrica por tipología.
 
-## 0.5 — Ingeniería estructural
-- [ ] Separación CAD / modelo de cálculo.
-- [ ] Hipótesis, materiales, acciones, combinaciones y condiciones de contorno.
-- [ ] Estabilidad y segundo orden, uniones semirrígidas y comprobaciones de anclajes/solera.
-- [ ] Normativa versionada, casos de prueba contrastados y revisión independiente.
+## 0.6 — Motor 3D
+- [ ] Prueba técnica comparativa de kernels geométricos.
+- [ ] Sólidos, perfiles y operaciones geométricas.
+- [ ] Ensamblajes, transformaciones y relaciones entre componentes.
+- [ ] Vistas y exportaciones 3D neutras.
+- [ ] Revisión de licencias y estrategia web/servidor/desktop.
 
-Las funciones de cálculo no se declararán aptas para proyecto sin especificación verificable, validación independiente y trazabilidad de hipótesis y resultados.
+## 0.7 — Motor de cálculo
+- [ ] Adaptar el prototipo Python como motor independiente.
+- [ ] Robustez numérica, unidades, validaciones y auditoría.
+- [ ] Solver de pórticos 2D y banco de casos analíticos.
+- [ ] Secciones, estabilidad, segundo orden y uniones por etapas.
+- [ ] Combinaciones, referencias normativas versionadas y trazabilidad.
+- [ ] Validación independiente y revisión técnica.
+
+## 0.8 — Integración
+- [ ] Derivar modelos 3D y estructurales desde instancias paramétricas.
+- [ ] Vincular resultados con entidades y componentes de origen.
+- [ ] Informes y planos coordinados.
+- [ ] Pruebas integrales y control de versiones de los motores.
+
+Los hitos no implican validación normativa ni aptitud para uso profesional hasta que existan pruebas independientes y revisión técnica documentada.
