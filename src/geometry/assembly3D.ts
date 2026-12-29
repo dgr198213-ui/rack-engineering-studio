@@ -51,6 +51,7 @@ export function buildRackAssembly3D(system: RackSystem): RackAssembly3D {
       },
       ...(component.axis ? [component.axis.start, component.axis.end] : []),
       ...(component.profileEdges ?? []).flatMap(edge => [edge.start, edge.end]),
+      ...(component.solidMesh?.vertices ?? []),
     ]
     for (const point of points) {
       min.x = Math.min(min.x, point.x)
