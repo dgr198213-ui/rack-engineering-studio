@@ -48,5 +48,5 @@ export function buildPartSchedule(parts: readonly RackPart[]): PartScheduleRow[]
 export function partScheduleToCsv(rows: readonly PartScheduleRow[]): string {
   const header = ['Tipo', 'Descripción', 'Cantidad', 'Ancho (mm)', 'Fondo (mm)', 'Altura (mm)']
   const lines = [header, ...rows.map(row => [row.kind, row.description, row.quantity, row.widthMm, row.depthMm, row.heightMm])]
-  return '\uFEFF' + lines.map(line => line.map(csvCell).join(';')).join('\r\n')
+  return String.fromCharCode(0xfeff) + lines.map(line => line.map(csvCell).join(';')).join('\r\n')
 }
