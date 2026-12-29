@@ -38,7 +38,7 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
   ctx.save(); ctx.strokeStyle = '#db2777'; ctx.lineWidth = 3; ctx.setLineDash([5,3])
   if (view === 'plan') rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false)
   else if (view === 'elevation') rect(system.bounds.x+picked.x,picked.z,picked.width,picked.height,false)
-  else if (picked.x<=0) { if(picked.kind==='diagonal'){const a=picked.axis?.start,b=picked.axis?.end;line(system.bounds.y+(a?.y??picked.y),a?.z??picked.z,system.bounds.y+(b?.y??picked.y+picked.depth),b?.z??picked.z+picked.height)}; else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
+  else if (picked.x<=0) { if(picked.kind==='diagonal'){const a=picked.axis?.start,b=picked.axis?.end;line(system.bounds.y+(a?.y??picked.y),a?.z??picked.z,system.bounds.y+(b?.y??picked.y+picked.depth),b?.z??picked.z+picked.height)} else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
   ctx.restore()
  }
  ctx.restore()
