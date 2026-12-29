@@ -4,13 +4,15 @@ import type { RackPart, Vec3 } from '../domain/model'
  * Renderer-independent display geometry. All coordinates and dimensions are mm.
  * This is not a section model and carries no resistance or connection stiffness.
  */
+export type Quaternion = { x: number; y: number; z: number; w: number }
+
 export type PartGeometry3D = {
   partId: string
   kind: RackPart['kind']
   origin: Vec3
   size: Vec3
   axis?: { start: Vec3; end: Vec3 }
-  axisFrame?: { length: number; direction: Vec3; midpoint: Vec3 }
+  axisFrame?: { length: number; direction: Vec3; midpoint: Vec3; orientation: Quaternion }
 }
 
 function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
@@ -19,9 +21,18 @@ function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
   const dz = axis.end.z - axis.start.z
   const length = Math.hypot(dx, dy, dz)
   if (length <= Number.EPSILON) throw new Error(`Part ${partId} axis must have non-zero length`)
+  const direction = { x: dx / length, y: dy / length, z: dz / length }
+  // Quaternion rotating the local +Z axis onto the member axis.
+  const cross = { x: -direction.y, y: direction.x, z: 0 }
+  const w = 1 + direction.z
+  const quaternionLength = Math.hypot(cross.x, cross.y, cross.z, w)
+  const orientation = direction.z < -1 + 1e-10
+    ? { x: 1, y: 0, z: 0, w: 0 }
+    : { x: cross.x / quaternionLength, y: cross.y / quaternionLength, z: cross.z / quaternionLength, w: w / quaternionLength }
   return {
     length,
-    direction: { x: dx / length, y: dy / length, z: dz / length },
+    direction, { x: dx / length, y: dy / length, z: dz / length },
+    orientation,
     midpoint: {
       x: (axis.start.x + axis.end.x) / 2,
       y: (axis.start.y + axis.end.y) / 2,
