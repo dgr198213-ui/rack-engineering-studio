@@ -8,6 +8,11 @@
 - [x] Contratos iniciales de integración de los cuatro motores.
 - [ ] Pruebas de regresión y robustez del modelo y del editor.
 
+## Especificación de referencia SHELVsoft
+- [x] Analizar el informe autorizado como referencia funcional, sin copiar implementación propietaria.
+- [x] Definir requisitos por motor, trazabilidad, informe técnico y niveles de validación en `docs/SHELVsoft_REFERENCE_SPEC.md`.
+- [ ] Convertir los requisitos en casos de uso y pruebas de aceptación incrementales.
+
 ## 0.4 — Motor 2D
 - [ ] Capas operativas: visibilidad, bloqueo, orden y asignación de entidades.
 - [ ] Deshacer/rehacer y selección múltiple.
