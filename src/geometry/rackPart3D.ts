@@ -7,6 +7,13 @@ import { createSectionContours } from './sectionProfiles'
  */
 export type Quaternion = { x: number; y: number; z: number; w: number }
 
+export type SolidMesh3D = {
+  vertices: Vec3[]
+  triangles: Array<[number, number, number]>
+  closed: true
+  representation: 'triangulated-boundary-mesh'
+}
+
 export type PartGeometry3D = {
   partId: string
   kind: RackPart['kind']
@@ -16,6 +23,7 @@ export type PartGeometry3D = {
   axisFrame?: { length: number; direction: Vec3; midpoint: Vec3; orientation: Quaternion }
   sectionContours?: Vec3[][]
   profileEdges?: Array<{ start: Vec3; end: Vec3 }>
+  solidMesh?: SolidMesh3D
 }
 
 function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
@@ -94,6 +102,143 @@ function buildProfileWireframe(part: RackPart, axisFrame: NonNullable<PartGeomet
   return edges
 }
 
+
+function signedArea(points: Vec3[]): number {
+  let area = 0
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length]
+    area += a.x * b.y - b.x * a.y
+  }
+  return area / 2
+}
+
+function cross2(a: Vec3, b: Vec3, c: Vec3): number {
+  return (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x)
+}
+
+function pointInTriangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3): boolean {
+  const ab = cross2(a,b,p), bc = cross2(b,c,p), ca = cross2(c,a,p)
+  return ab >= -1e-9 && bc >= -1e-9 && ca >= -1e-9
+}
+
+/** Ear-clips a simple, non-self-intersecting polygon in the section plane. */
+function triangulatePolygon(input: Vec3[]): Array<[number,number,number]> {
+  if (input.length < 3) throw new Error('A section cap needs at least three vertices')
+  const points = signedArea(input) >= 0 ? input : [...input].reverse()
+  const originalIndices = signedArea(input) >= 0
+    ? input.map((_,i)=>i)
+    : input.map((_,i)=>input.length-1-i)
+  const remaining = points.map((_,i)=>i)
+  const result: Array<[number,number,number]> = []
+  let guard = points.length * points.length
+  while (remaining.length > 3 && guard-- > 0) {
+    let clipped = false
+    for (let i=0;i<remaining.length;i++) {
+      const prev=remaining[(i+remaining.length-1)%remaining.length]
+      const current=remaining[i]
+      const next=remaining[(i+1)%remaining.length]
+      if (cross2(points[prev],points[current],points[next]) <= 1e-9) continue
+      if (remaining.some(index => index!==prev && index!==current && index!==next && pointInTriangle(points[index],points[prev],points[current],points[next]))) continue
+      result.push([originalIndices[prev],originalIndices[current],originalIndices[next]])
+      remaining.splice(i,1)
+      clipped=true
+      break
+    }
+    if (!clipped) throw new Error('Section contour cannot be triangulated; check for self-intersections or degeneracy')
+  }
+  if (remaining.length !== 3) throw new Error('Section cap triangulation did not converge')
+  result.push([originalIndices[remaining[0]],originalIndices[remaining[1]],originalIndices[remaining[2]]])
+  return result
+}
+
+function makeExtrudedMesh(
+  part: RackPart,
+  axisFrame: NonNullable<PartGeometry3D['axisFrame']>,
+  contours: Vec3[][],
+): SolidMesh3D {
+  const profile = part.sectionProfile
+  if (!profile) throw new Error('An extruded solid requires a section profile')
+  const rings: number[][] = []
+  const vertices: Vec3[] = []
+  const halfLength=axisFrame.length/2
+  const transform=(point:Vec3, longitudinal:number):Vec3=>{
+    const local={x:point.x-profile.widthMm/2,y:point.y-profile.depthMm/2,z:longitudinal}
+    const rotated=rotateByQuaternion(local,axisFrame.orientation)
+    return {x:axisFrame.midpoint.x+rotated.x,y:axisFrame.midpoint.y+rotated.y,z:axisFrame.midpoint.z+rotated.z}
+  }
+  for(const contour of contours){
+    const points=contour.slice(0,-1)
+    const start:number[]=[],end:number[]=[]
+    for(const point of points){start.push(vertices.length);vertices.push(transform(point,-halfLength))}
+    for(const point of points){end.push(vertices.length);vertices.push(transform(point,halfLength))}
+    rings.push(start,end)
+  }
+  const triangles:Array<[number,number,number]>=[]
+  const addQuad=(a:number,b:number,c:number,d:number)=>{
+    triangles.push([a,b,c],[a,c,d])
+  }
+  for(let contourIndex=0;contourIndex<contours.length;contourIndex++){
+    const points=contours[contourIndex].slice(0,-1)
+    const start=rings[contourIndex*2],end=rings[contourIndex*2+1]
+    for(let i=0;i<points.length;i++){
+      const n=(i+1)%points.length
+      addQuad(start[i],start[n],end[n],end[i])
+    }
+  }
+  if(contours.length===1){
+    const capTriangles=triangulatePolygon(contours[0].slice(0,-1))
+    const start=rings[0],end=rings[1]
+    for(const [a,b,d] of capTriangles){triangles.push([start[d],start[b],start[a]],[end[a],end[b],end[d]])}
+  }else if(profile.shape==='rectangular-hollow' && contours.length===2){
+    // Pair each inner corner with its nearest outer corner; the inner contour is
+    // deliberately wound in the opposite direction for a valid hollow section.
+    const outer=contours[0].slice(0,-1),inner=contours[1].slice(0,-1)
+    const map=outer.map(point=>{
+      let nearest=0,best=Infinity
+      inner.forEach((candidate,index)=>{
+        const distance=(candidate.x-point.x)**2+(candidate.y-point.y)**2
+        if(distance<best){best=distance;nearest=index}
+      })
+      return nearest
+    })
+    if(new Set(map).size!==outer.length) throw new Error('Hollow section inner contour cannot be paired with its outer contour')
+    const outerStart=rings[0],outerEnd=rings[1],innerStart=rings[2],innerEnd=rings[3]
+    for(let i=0;i<outer.length;i++){
+      const n=(i+1)%outer.length
+      const ia=map[i],ib=map[n]
+      addQuad(outerStart[i],outerStart[n],innerStart[ib],innerStart[ia])
+      addQuad(outerEnd[i],innerEnd[ia],innerEnd[ib],outerEnd[n])
+    }
+  }else{
+    throw new Error('Unsupported multi-contour extrusion topology')
+  }
+  const mesh:SolidMesh3D={vertices,triangles,closed:true,representation:'triangulated-boundary-mesh'}
+  const issues=validateSolidMesh(mesh)
+  if(issues.length) throw new Error('Generated solid mesh is invalid: '+issues.join('; '))
+  return mesh
+}
+
+/** Checks finite vertices, non-degenerate triangles and exactly two faces per undirected edge. */
+export function validateSolidMesh(mesh: Pick<SolidMesh3D,'vertices'|'triangles'>): string[] {
+  const issues:string[]=[]
+  if(mesh.vertices.some(v=>![v.x,v.y,v.z].every(Number.isFinite))) issues.push('non-finite vertex')
+  const edgeUse=new Map<string,number>()
+  for(const triangle of mesh.triangles){
+    const [a,b,c]=triangle
+    if([a,b,c].some(i=>!Number.isInteger(i)||i<0||i>=mesh.vertices.length)||new Set(triangle).size!==3){issues.push('invalid triangle indices');continue}
+    const va=mesh.vertices[a],vb=mesh.vertices[b],vc=mesh.vertices[c]
+    const ab={x:vb.x-va.x,y:vb.y-va.y,z:vb.z-va.z},ac={x:vc.x-va.x,y:vc.y-va.y,z:vc.z-va.z}
+    const area2=Math.hypot(ab.y*ac.z-ab.z*ac.y,ab.z*ac.x-ab.x*ac.z,ab.x*ac.y-ab.y*ac.x)
+    if(!Number.isFinite(area2)||area2<=1e-8) issues.push('degenerate triangle')
+    for(const [u,v] of [[a,b],[b,c],[c,a]]){
+      const key=u<v?`${u}:${v}`:`${v}:${u}`
+      edgeUse.set(key,(edgeUse.get(key)??0)+1)
+    }
+  }
+  if([...edgeUse.values()].some(count=>count!==2)) issues.push('mesh is not a closed two-manifold')
+  return [...new Set(issues)]
+}
+
 export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
   const values = [part.x, part.y, part.z, part.width, part.depth, part.height]
   if (!values.every(Number.isFinite)) throw new Error(`Part ${part.id} contains non-finite geometry`)
@@ -117,7 +262,7 @@ export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
       axis: { start: { ...axis.start }, end: { ...axis.end } },
       axisFrame,
     } : {}),
-    ...(sectionContours && axisFrame ? { profileEdges: buildProfileWireframe(part, axisFrame, sectionContours) } : {}),
+    ...(sectionContours && axisFrame ? { profileEdges: buildProfileWireframe(part, axisFrame, sectionContours), solidMesh: makeExtrudedMesh(part, axisFrame, sectionContours) } : {}),
   }
 }
 
