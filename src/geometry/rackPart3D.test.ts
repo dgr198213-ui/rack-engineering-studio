@@ -97,6 +97,20 @@ describe('renderer-neutral rack part geometry', () => {
     expect(validateSolidMesh({ vertices: [{x:0,y:0,z:0},{x:1,y:0,z:0},{x:0,y:1,z:0}], triangles: [[0,1,2]] })).toContain('mesh is not a closed two-manifold')
   })
 
+
+  it.each([
+    ['base plate', 'basePlate' as const, 'box-envelope'],
+    ['protector', 'protector' as const, 'box-envelope'],
+    ['pallet', 'pallet' as const, 'box-envelope'],
+    ['anchor', 'anchor' as const, 'cylinder-envelope'],
+  ])('generates a closed generic solid envelope for %s', (_label, kind, source) => {
+    const geometry = rackPartToGeometry3D({ ...upright, kind, x: 10, y: 20, z: 30, width: 120, depth: 100, height: 12 })
+    expect(geometry.solidMesh).toBeDefined()
+    expect(geometry.solidSource).toBe(source)
+    expect(validateSolidMesh(geometry.solidMesh!)).toEqual([])
+    expect(geometry.solidMesh!.triangles.length).toBeGreaterThan(0)
+  })
+
   it('rejects invalid dimensions and non-finite axes', () => {
     expect(() => rackPartToGeometry3D({ ...upright, width: 0 })).toThrow(/positive dimensions/)
     expect(() => rackPartToGeometry3D({
