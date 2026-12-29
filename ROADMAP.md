@@ -24,7 +24,9 @@
 ## 0.5 — Motor paramétrico
 - [ ] Separar definiciones, parámetros y generadores de la interfaz.
 - [ ] Biblioteca trazable de perfiles y componentes.
-- [ ] Convencional robusto y probado.
+- [x] Definición tipada inicial del convencional y validación de parámetros geométricos.
+- [x] Despiece agrupado por tipo y dimensiones con exportación CSV.
+- [ ] Convencional robusto y probado: geometría/orientación de diagonales, uniones y reglas de fabricante pendientes.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
 - [ ] Reglas de configuración y validación geométrica por tipología.
 
