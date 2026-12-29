@@ -31,14 +31,14 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
   for(const p of system.parts){const x=x0+p.x;if(p.kind==='upright'||p.kind==='beam'||p.kind==='pallet'||p.kind==='protector'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}}
  }else{
   const x0=system.bounds.y;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.depthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
-  for(const p of system.parts){if(p.x>0)continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){line(x,p.z,x+p.depth,p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
+  for(const p of system.parts){if(p.x>0)continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){const a=p.axis?.start,b=p.axis?.end;line(system.bounds.y+(a?.y??p.y),a?.z??p.z,system.bounds.y+(b?.y??p.y+p.depth),b?.z??p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
  }
  const picked = system.parts.find(p => p.id === selectedPartId)
  if (picked) {
   ctx.save(); ctx.strokeStyle = '#db2777'; ctx.lineWidth = 3; ctx.setLineDash([5,3])
   if (view === 'plan') rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false)
   else if (view === 'elevation') rect(system.bounds.x+picked.x,picked.z,picked.width,picked.height,false)
-  else if (picked.x<=0) { if(picked.kind==='diagonal') line(system.bounds.y+picked.y,picked.z,system.bounds.y+picked.y+picked.depth,picked.z+picked.height); else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
+  else if (picked.x<=0) { if(picked.kind==='diagonal'){const a=picked.axis?.start,b=picked.axis?.end;line(system.bounds.y+(a?.y??picked.y),a?.z??picked.z,system.bounds.y+(b?.y??picked.y+picked.depth),b?.z??picked.z+picked.height)}; else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
   ctx.restore()
  }
  ctx.restore()
@@ -60,7 +60,7 @@ function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View):{
    } else {
     if(part.x>0||!['upright','basePlate','anchor','diagonal','horizontal'].includes(part.kind)) continue
     x=entity.bounds.y+part.y;y=part.z;w=part.depth;h=part.height
-    if(part.kind==='diagonal'&&distanceToSegment(point,{x,y},{x:x+w,y:y+h})<=tolerance) return {system:entity,partId:part.id}
+    if(part.kind==='diagonal'){const a=part.axis?.start,b=part.axis?.end;const start={x:entity.bounds.y+(a?.y??part.y),y:a?.z??part.z};const end={x:entity.bounds.y+(b?.y??part.y+part.depth),y:b?.z??part.z+part.height};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id}}
    }
    if(point.x>=x-tolerance&&point.x<=x+w+tolerance&&point.y>=y-tolerance&&point.y<=y+h+tolerance) return {system:entity,partId:part.id}
   }
