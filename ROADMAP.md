@@ -34,12 +34,14 @@
 - [ ] Reglas de configuración y validación geométrica por tipología.
 
 ## 0.6 — Motor 3D
-- [ ] Prueba técnica comparativa de kernels geométricos.
+- [x] Evaluación documental preliminar de kernels en `docs/GEOMETRY_KERNEL_DECISION.md`.
+- [ ] Prueba técnica comparativa ejecutable de kernels geométricos.
 - [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.
 - [x] Extrusión alámbrica de secciones paramétricas genéricas a lo largo de ejes de miembros; selección y cotas de perfil en propiedades.
 - [x] Generación de mallas trianguladas cerradas desde perfiles C, L y tubo rectangular, con tapas y caras laterales.
 - [x] Validación de mallas: índices, vértices finitos, triángulos no degenerados y aristas manifold.
 - [ ] Kernel B-Rep, superficies exactas, operaciones booleanas y exportación CAD sólida.
+- [x] Mallas de envolvente para placas base, anclajes cilíndricos esquemáticos, protecciones y palés; identificadas como aproximaciones genéricas.
 - [x] Ensamblaje 3D neutro inicial con componentes, identidad y límites globales.
 - [x] Orientación normalizada de miembros a partir de sus ejes, con cuaterniones.
 - [x] Visor isométrico inicial integrado en el espacio de modelo, con giro, zoom, selección y sombreado de caras trianguladas.
