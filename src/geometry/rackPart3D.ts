@@ -1,9 +1,8 @@
 import type { RackPart, Vec3 } from '../domain/model'
 
 /**
- * Neutral, renderer-independent 3D primitive derived from a parametric part.
- * Dimensions and coordinates are millimetres. This is display geometry only:
- * it does not define section properties, connection stiffness or resistance.
+ * Renderer-independent display geometry. All coordinates and dimensions are mm.
+ * This is not a section model and carries no resistance or connection stiffness.
  */
 export type PartGeometry3D = {
   partId: string
@@ -11,29 +10,46 @@ export type PartGeometry3D = {
   origin: Vec3
   size: Vec3
   axis?: { start: Vec3; end: Vec3 }
+  axisFrame?: { length: number; direction: Vec3; midpoint: Vec3 }
+}
+
+function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
+  const dx = axis.end.x - axis.start.x
+  const dy = axis.end.y - axis.start.y
+  const dz = axis.end.z - axis.start.z
+  const length = Math.hypot(dx, dy, dz)
+  if (length <= Number.EPSILON) throw new Error(`Part ${partId} axis must have non-zero length`)
+  return {
+    length,
+    direction: { x: dx / length, y: dy / length, z: dz / length },
+    midpoint: {
+      x: (axis.start.x + axis.end.x) / 2,
+      y: (axis.start.y + axis.end.y) / 2,
+      z: (axis.start.z + axis.end.z) / 2,
+    },
+  }
 }
 
 export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
   const values = [part.x, part.y, part.z, part.width, part.depth, part.height]
-  if (!values.every(Number.isFinite)) {
-    throw new Error(`Part ${part.id} contains non-finite geometry`)
-  }
+  if (!values.every(Number.isFinite)) throw new Error(`Part ${part.id} contains non-finite geometry`)
   if (part.width <= 0 || part.depth <= 0 || part.height <= 0) {
     throw new Error(`Part ${part.id} must have positive dimensions`)
   }
   const axis = part.axis
   if (axis) {
     const axisValues = [axis.start.x, axis.start.y, axis.start.z, axis.end.x, axis.end.y, axis.end.z]
-    if (!axisValues.every(Number.isFinite)) {
-      throw new Error(`Part ${part.id} contains a non-finite axis`)
-    }
+    if (!axisValues.every(Number.isFinite)) throw new Error(`Part ${part.id} contains a non-finite axis`)
   }
   return {
     partId: part.id,
     kind: part.kind,
     origin: { x: part.x, y: part.y, z: part.z },
     size: { x: part.width, y: part.depth, z: part.height },
-    ...(axis ? { axis: { start: { ...axis.start }, end: { ...axis.end } } } : {}),
+    ...(axis ? {
+      axis: { start: { ...axis.start }, end: { ...axis.end } },
+      axisFrame: deriveAxisFrame(part.id, axis),
+    } : {}),
   }
 }
 
