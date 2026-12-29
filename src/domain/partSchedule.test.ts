@@ -13,7 +13,19 @@ describe('parametric part schedule', () => {
     const rows = buildPartSchedule(parts)
     expect(rows.find(row => row.kind === 'upright')?.quantity).toBe(2)
     expect(rows.find(row => row.kind === 'beam')?.quantity).toBe(1)
+    it('quotes only cells containing CSV delimiters, quotes or line breaks', () => {
+    const csv = partScheduleToCsv([{
+      kind: 'beam',
+      description: 'Perfil; especial "A"\nB',
+      quantity: 1,
+      widthMm: 100,
+      depthMm: 50,
+      heightMm: 80,
+    }])
+    expect(csv.slice(1).split('\r\n')[0]).toBe('Tipo;Descripción;Cantidad;Ancho (mm);Fondo (mm);Altura (mm)')
+    expect(csv).toContain('"Perfil; especial ""A""\nB"')
   })
+})
   it('exports semicolon-separated UTF-8 CSV with a BOM', () => {
     const csv = partScheduleToCsv(buildPartSchedule(parts))
     expect(csv.charCodeAt(0)).toBe(0xfeff)
