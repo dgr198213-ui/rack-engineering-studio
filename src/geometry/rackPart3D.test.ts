@@ -50,6 +50,16 @@ describe('renderer-neutral rack part geometry', () => {
     expect(rackPartsToGeometry3D([upright])[0].partId).toBe('upright-1')
   })
 
+
+  it('preserves generic parametric section contours in renderer-neutral geometry', () => {
+    const profiled = rackPartToGeometry3D({
+      ...upright,
+      sectionProfile: { shape: 'c-channel', widthMm: 90, depthMm: 70, thicknessMm: 2, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null },
+    })
+    expect(profiled.sectionContours).toHaveLength(1)
+    expect(profiled.sectionContours?.[0][0]).toEqual(profiled.sectionContours?.[0].at(-1))
+  })
+
   it('rejects invalid dimensions and non-finite axes', () => {
     expect(() => rackPartToGeometry3D({ ...upright, width: 0 })).toThrow(/positive dimensions/)
     expect(() => rackPartToGeometry3D({
