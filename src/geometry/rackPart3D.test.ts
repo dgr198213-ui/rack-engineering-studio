@@ -58,6 +58,8 @@ describe('renderer-neutral rack part geometry', () => {
     })
     expect(profiled.sectionContours).toHaveLength(1)
     expect(profiled.sectionContours?.[0][0]).toEqual(profiled.sectionContours?.[0].at(-1))
+    expect(profiled.axisFrame?.length).toBe(6000)
+    expect(profiled.profileEdges?.length).toBe(36)
   })
 
   it('rejects invalid dimensions and non-finite axes', () => {
