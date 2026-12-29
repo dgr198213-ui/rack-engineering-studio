@@ -20,12 +20,22 @@ describe('rack 3D assembly', () => {
     const assembly = buildRackAssembly3D(system)
     expect(assembly.systemId).toBe(system.id)
     expect(assembly.units).toBe('mm')
+    expect(assembly.connectionCount).toBe(0)
     expect(assembly.components.map(part => part.partId)).toEqual(['upright-1', 'diagonal-1'])
     expect(assembly.bounds.min.x).toBeLessThanOrEqual(0)
     expect(assembly.bounds.max.z).toBeGreaterThanOrEqual(6000)
     expect(assembly.bounds.size.z).toBe(6000)
   })
 
+  it('counts valid beam-to-upright references and rejects broken topology', () => {
+    const beam = { id: 'beam-1', name: 'Larguero', kind: 'beam' as const, x: 0, y: 0, z: 1000, width: 2000, depth: 100, height: 120, connections: [
+      { targetPartId: 'upright-1', role: 'beam-end-left' as const, family: 'generic-beam-to-upright' as const, manufacturerDetail: 'unspecified' as const },
+    ] }
+    const connected = buildRackAssembly3D({ ...system, parts: [...system.parts, beam] })
+    expect(connected.connectionCount).toBe(1)
+    expect(() => buildRackAssembly3D({ ...system, parts: [...system.parts, { ...beam, connections: [{ ...beam.connections[0], targetPartId: 'missing' }] }] })).toThrow(/missing connection target/)
+    expect(() => buildRackAssembly3D({ ...system, parts: [...system.parts, { ...beam, connections: [{ ...beam.connections[0], targetPartId: 'diagonal-1' }] }] })).toThrow(/must target an upright/)
+  })
   it('rejects empty assemblies and duplicate part identifiers', () => {
     expect(() => buildRackAssembly3D({ ...system, parts: [] })).toThrow(/no parts/)
     expect(() => buildRackAssembly3D({ ...system, parts: [system.parts[0], system.parts[0]] })).toThrow(/Duplicate/)
