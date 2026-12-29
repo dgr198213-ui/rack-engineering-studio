@@ -37,4 +37,15 @@ describe('conventional rack parametric definition', () => {
     expect(quantities.byKind.beam).toBe(24)
     expect(quantities.byKind.pallet).toBe(24)
   })
+  it('generates explicit 3D endpoints for each alternating frame diagonal', () => {
+    const rack = createConventionalRack(validInput, 'rack-geometry')
+    const diagonals = rack.parts.filter(part => part.kind === 'diagonal')
+    expect(diagonals).toHaveLength((validInput.bayCount + 1) * validInput.bracePanels)
+    expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
+    expect(diagonals[0].axis?.start.y).not.toBe(diagonals[0].axis?.end.y)
+    expect(diagonals[0].axis?.start.z).not.toBe(diagonals[0].axis?.end.z)
+    expect(diagonals[0].axis?.start.z).toBeLessThan(diagonals[0].axis?.end.z ?? 0)
+    expect(diagonals[1].axis?.start.z).toBeGreaterThan(diagonals[1].axis?.end.z ?? 0)
+  })
+
 })
