@@ -50,6 +50,7 @@ export function buildRackAssembly3D(system: RackSystem): RackAssembly3D {
         z: component.origin.z + component.size.z,
       },
       ...(component.axis ? [component.axis.start, component.axis.end] : []),
+      ...(component.profileEdges ?? []).flatMap(edge => [edge.start, edge.end]),
     ]
     for (const point of points) {
       min.x = Math.min(min.x, point.x)
