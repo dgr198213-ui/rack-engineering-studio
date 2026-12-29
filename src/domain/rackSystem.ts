@@ -39,7 +39,7 @@ function makeParts(input:RackInput):RackPart[]{
  }
  // Keep beam-to-frame topology explicit without inventing manufacturer hook geometry.
  for (const beam of parts.filter(part => part.kind === 'beam')) {
-  const match = beam.name.match(/Larguero vano (\\d+) nivel (\\d+) (frente|fondo)/)
+  const match = beam.name.match(/Larguero vano (\d+) nivel (\d+) (frente|fondo)/)
   if (!match) continue
   const bay = Number(match[1])
   const side = match[3]
