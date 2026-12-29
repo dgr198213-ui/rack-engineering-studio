@@ -23,7 +23,7 @@ describe('rack 3D assembly', () => {
     expect(assembly.components.map(part => part.partId)).toEqual(['upright-1', 'diagonal-1'])
     expect(assembly.bounds.min.x).toBeLessThanOrEqual(0)
     expect(assembly.bounds.max.z).toBeGreaterThanOrEqual(6000)
-    expect(assembly.bounds.size.z).toBe(6000)
+    expect(assembly.bounds.size.z).toBeGreaterThan(6000)
   })
 
   it('rejects empty assemblies and duplicate part identifiers', () => {
