@@ -1,4 +1,5 @@
 import type { RackPart, Vec3 } from '../domain/model'
+import { createSectionContours } from './sectionProfiles'
 
 /**
  * Renderer-independent display geometry. All coordinates and dimensions are mm.
@@ -13,6 +14,7 @@ export type PartGeometry3D = {
   size: Vec3
   axis?: { start: Vec3; end: Vec3 }
   axisFrame?: { length: number; direction: Vec3; midpoint: Vec3; orientation: Quaternion }
+  sectionContours?: Vec3[][]
 }
 
 function deriveAxisFrame(partId: string, axis: { start: Vec3; end: Vec3 }) {
@@ -57,6 +59,7 @@ export function rackPartToGeometry3D(part: RackPart): PartGeometry3D {
     kind: part.kind,
     origin: { x: part.x, y: part.y, z: part.z },
     size: { x: part.width, y: part.depth, z: part.height },
+    ...(part.sectionProfile ? { sectionContours: createSectionContours(part.sectionProfile) } : {}),
     ...(axis ? {
       axis: { start: { ...axis.start }, end: { ...axis.end } },
       axisFrame: deriveAxisFrame(part.id, axis),
