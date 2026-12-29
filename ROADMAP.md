@@ -39,6 +39,7 @@
 - [x] Ensamblaje 3D neutro inicial con componentes, identidad y límites globales.
 - [x] Orientación normalizada de miembros a partir de sus ejes, con cuaterniones.
 - [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
+- [x] Visor isométrico inicial integrado en el espacio de modelo, con giro, zoom y selección de piezas.
 - [ ] Vistas y exportaciones 3D neutras.
 - [ ] Revisión de licencias y estrategia web/servidor/desktop.
 
