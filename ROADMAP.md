@@ -27,14 +27,18 @@
 - [x] Definición tipada inicial del convencional y validación de parámetros geométricos.
 - [x] Despiece agrupado por tipo y dimensiones con exportación CSV.
 - [x] Geometría explícita de diagonales alternas mediante extremos 3D y representación coherente en perfil y lámina.
-- [ ] Convencional robusto y probado: reglas de fabricante, tolerancias y regresión geométrica pendientes.\n- [x] Relaciones topológicas genéricas larguero-montante con referencias de piezas; geometría real de conectores aún no definida.
+- [ ] Convencional robusto y probado: reglas de fabricante, tolerancias y regresión geométrica pendientes.
+- [x] Relaciones topológicas genéricas larguero-montante con referencias de piezas; geometría real de conectores aún no definida.
 - [ ] Cantiléver, compactación, dinámica, picking y entreplantas.
 - [ ] Reglas de configuración y validación geométrica por tipología.
 
 ## 0.6 — Motor 3D
 - [ ] Prueba técnica comparativa de kernels geométricos.
-- [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.\n- [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
-- [ ] Ensamblajes, transformaciones y relaciones entre componentes.
+- [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.
+- [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
+- [x] Ensamblaje 3D neutro inicial con componentes, identidad y límites globales.
+- [x] Orientación normalizada de miembros a partir de sus ejes, con cuaterniones.
+- [ ] Sólidos B-Rep, perfiles y operaciones geométricas.
 - [ ] Vistas y exportaciones 3D neutras.
 - [ ] Revisión de licencias y estrategia web/servidor/desktop.
 
