@@ -19,7 +19,7 @@ describe('DXF export', () => {
     expect(dxf).toContain('EOF')
   })
 
-  it('exports angular arcs, linear dimensions and dimension chains', () => {
+  it('exports dimensions as DIMENSION entities with BLOCK geometry', () => {
     const project = createProject('Dimensions')
     project.entities.push(
       { id:'linear', name:'Linear', layerId:'annotations', type:'dimension', start:{x:0,y:0}, end:{x:3000,y:0}, offsetMm:250 },
@@ -27,9 +27,22 @@ describe('DXF export', () => {
       { id:'chain', name:'Chain', layerId:'annotations', type:'dimensionChain', points:[{x:0,y:0},{x:1000,y:0},{x:1000,y:1500}], offsetMm:200 },
     )
     const dxf = projectToDxf(project)
+    // Should have DIMENSION entities
+    expect(dxf).toContain('DIMENSION')
+    // Should have DIMSTYLE table
+    expect(dxf).toContain('DIMSTYLE')
+    expect(dxf).toContain('RES')
+    // Should have BLOCKS section
+    expect(dxf).toContain('BLOCKS')
+    expect(dxf).toContain('BLOCK')
+    expect(dxf).toContain('ENDBLK')
+    // Should have block references (*D1, *D2, etc.)
+    expect(dxf).toMatch(/\*D\d+/)
+    // Angular dimension should have ARC in block
     expect(dxf).toContain('ARC')
-    expect(dxf).toContain('90.0 deg')
-    expect(dxf.match(/TEXT/g)?.length).toBeGreaterThanOrEqual(4)
+    // Should have dimension type codes (70 = type)
+    expect(dxf).toContain('70\n1') // aligned
+    expect(dxf).toContain('70\n2') // angular
   })
 
   it('does not export entities on hidden layers', () => {
