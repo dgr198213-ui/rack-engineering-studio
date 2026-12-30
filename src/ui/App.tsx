@@ -132,6 +132,7 @@ export default function App() {
     if (!selected || selected.type !== 'rackSystem') return
     const next = regenerateRackSystem({ ...selected, [key]: value })
     patchSelected(next)
+    if (selectedPart?.semanticKey) setSelectedPartId(`part:${selectedPart.semanticKey}`)
     const orphaned = getOrphanedRackOverrideKeys(next)
     if (orphaned.length) setStatus(`Regeneración completada: ${orphaned.length} personalización(es) quedan pendientes porque su pieza ya no existe. No se han descartado.`)
   }
