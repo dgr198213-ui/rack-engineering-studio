@@ -71,7 +71,7 @@ describe('rack parametric overrides', () => {
     expect(regenerated.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x).toBe(rack.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x)
   })
 
-  it('migrates legacy manual edits when the generated part name still matches', () =>
+  it('migrates legacy manual edits when the generated part name still matches', () => {
     const rack = createConventionalRack(input, 'rack-1')
     const original = rack.parts.find(part => part.semanticKey === 'bay:1:level:1:beam:front')!
     const legacy = { ...rack, parts: rack.parts.map(part => part.id === original.id ? { ...part, semanticKey: undefined, x: part.x + 125, width: part.width - 50 } : { ...part, semanticKey: undefined }) }
