@@ -81,7 +81,7 @@ function makeParts(input: RackInput): RackPart[] {
       const connectorX = end === 'left' ? beam.x - 10 : beam.x + beam.width - 2
       const connectorY = upright.y + (post - 70) / 2
       const connectorZ = beam.z + beam.height / 2 - 70
-      add(connectorKey, 'connector', `Conector bastidor ${frameNumber} vano ${bay} nivel ${level} ${side}`, connectorX, connectorY, connectorZ, 12, 70, 140)
+      add(connectorKey, 'connector', `Conector bastidor ${frameNumber} vano ${bay} nivel ${level} ${side === 'front' ? 'frente' : 'fondo'}`, connectorX, connectorY, connectorZ, 12, 70, 140)
       const connector = parts[parts.length - 1]
       connectorIds.push(connector.id)
       connector.connections = [
