@@ -14,9 +14,11 @@
 - [ ] Convertir los requisitos en casos de uso y pruebas de aceptación incrementales.
 
 ## 0.4 — Motor 2D
-- [ ] Capas operativas: visibilidad, bloqueo, orden y asignación de entidades.
-- [ ] Deshacer/rehacer y selección múltiple.
-- [ ] Cotas lineales, alineadas y angulares editables.
+- [x] Capas operativas: visibilidad, bloqueo, creación, renombrado y asignación de entidades; orden de capas pendiente.
+- [x] Selección múltiple, movimiento conjunto, duplicación y eliminación con protección de capas bloqueadas.
+- [ ] Deshacer/rehacer.
+- [x] Cotas lineales/alineadas por dos puntos en planta, persistentes, editables y visibles en láminas.
+- [ ] Cotas angulares y cadenas de cotas.
 - [ ] Edición libre de viewports, escalas y cajetines.
 - [ ] Exportación DXF y PDF directa, además de SVG/PNG.
 - [ ] Distribución de filas, pasillos y zonas con reglas configurables.
