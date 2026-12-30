@@ -23,20 +23,22 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install
       - name: Verify
         run: |
           npm run typecheck
           npm run test
-      - name: Build
+      - name: Build application
         run: npm run build
+      - name: Build isolated OCCT browser proof of concept
+        run: npm run build:occt-poc
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload artifact
+      - name: Upload application artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist

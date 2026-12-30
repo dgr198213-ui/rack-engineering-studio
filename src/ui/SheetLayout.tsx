@@ -43,7 +43,7 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
         return rect(system.bounds.x+p.x,p.z,p.width,p.height,p.id,p.kind==='pallet'?'#e2e8f0':'#64748b')
       }
       if(p.x>0||!['upright','basePlate','anchor','diagonal','horizontal'].includes(p.kind)) return null
-      if(p.kind==='diagonal') return <line key={p.id} x1={system.bounds.y+p.y} y1={p.z} x2={system.bounds.y+p.y+p.depth} y2={p.z+p.height} stroke="#64748b" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
+      if(p.kind==='diagonal') { const a=p.axis?.start,b=p.axis?.end; return <line key={p.id} x1={system.bounds.y+(a?.y??p.y)} y1={a?.z??p.z} x2={system.bounds.y+(b?.y??p.y+p.depth)} y2={b?.z??p.z+p.height} stroke="#64748b" strokeWidth={Math.max(8,scaleDenominator*0.012)}/> }
       return rect(system.bounds.y+p.y,p.z,p.depth,p.height,p.id,'#64748b')
     })
     return <g key={system.id}>{frame}{parts}</g>
