@@ -2,7 +2,9 @@ export type Point = { x: number; y: number }
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Base = { id: string; name: string; layerId: string }
 export type Wall = Base & { type: 'wall'; start: Point; end: Point; thickness: number }
-export type Dimension = Base & { type: 'dimension'; start: Point; end: Point; offsetMm: number; label?: string }\nexport type AngularDimension = Base & { type: 'angularDimension'; vertex: Point; start: Point; end: Point; radiusMm: number; label?: string }\nexport type DimensionChain = Base & { type: 'dimensionChain'; points: Point[]; offsetMm: number }
+export type Dimension = Base & { type: 'dimension'; start: Point; end: Point; offsetMm: number; label?: string }
+export type AngularDimension = Base & { type: 'angularDimension'; vertex: Point; start: Point; end: Point; radiusMm: number; label?: string }
+export type DimensionChain = Base & { type: 'dimensionChain'; points: Point[]; offsetMm: number }
 export type Column = Base & { type: 'column'; bounds: Rect }
 export type Door = Base & { type: 'door'; bounds: Rect & { width: number; height: number }; opening: 'single' | 'double' | 'rolling' }
 export type Zone = Base & { type: 'zone'; bounds: Rect & { width: number; height: number }; purpose: string }
