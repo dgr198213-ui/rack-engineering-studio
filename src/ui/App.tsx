@@ -140,14 +140,6 @@ export default function App() {
     setStatus(`${entity.name} añadido`)
   }
 
-  function moveEntity(id: string, delta: Point) {
-    update(current => ({ ...current, entities: current.entities.map(entity => {
-      if (entity.id !== id) return entity
-      if (entity.type === 'wall') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }
-      return { ...entity, bounds: { ...entity.bounds, x: entity.bounds.x + delta.x, y: entity.bounds.y + delta.y } }
-    }) }))
-  }
-
   function moveEntities(ids: string[], delta: Point) {
     if (!ids.length) return
     const selected = new Set(ids)
@@ -296,7 +288,7 @@ export default function App() {
         {workspaceMode === 'model' ? <div className="model-workspace">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onMoveMany={moveEntities} onPan={panCanvas} onZoom={zoomCanvas}/ >}
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onPan={panCanvas} onZoom={zoomCanvas}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
         </div> : <SheetLayout entities={project.entities} projectName={projectName}/> }
