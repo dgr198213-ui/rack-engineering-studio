@@ -159,3 +159,23 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
 .dimension-editor .field-label{display:flex;flex-direction:column;gap:4px;margin:6px 0}
 
 .actions .btn:disabled{opacity:.35;cursor:not-allowed}
+
+
+/* Manufacturer catalog: compact browser-local library. */
+.catalog-panel{display:flex;flex-direction:column;gap:7px}
+.catalog-import-button{display:inline-block;margin-top:8px;cursor:pointer;text-align:center}
+.catalog-actions{display:flex;gap:5px}
+.catalog-filter{font-size:10px!important;padding:7px!important}
+.catalog-component-list{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto}
+.catalog-component{border:1px solid #e2e8f0;border-radius:4px;background:#fff;padding:6px;font-size:10px;color:#334155}
+.catalog-component>summary{display:flex;justify-content:space-between;gap:6px;cursor:pointer;list-style-position:inside}
+.catalog-component>summary b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalog-component>summary small{color:#64748b;flex-shrink:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalog-component-meta{display:flex;flex-direction:column;gap:4px;padding:7px 2px 2px;color:#64748b;font-size:9px;overflow-wrap:anywhere}
+.catalog-component-meta details{border-top:1px solid #edf0f4;padding-top:5px}
+.catalog-component-meta details summary{cursor:pointer;color:#334155}
+.catalog-component-meta dl{margin:5px 0;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.catalog-component-meta dl div{min-width:0;background:#f8fafc;padding:4px;border-radius:3px}
+.catalog-component-meta dt{font-weight:650;overflow-wrap:anywhere}
+.catalog-component-meta dd{margin:2px 0 0;overflow-wrap:anywhere}
+.catalog-component-meta p{margin:3px 0;line-height:1.4}
