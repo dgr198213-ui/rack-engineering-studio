@@ -78,7 +78,7 @@ function inferLegacyOverrides(previousParts: readonly RackPart[], generatedParts
     for (const field of fields) {
       const oldValue = oldPart[field], baseValue = base[field]
       if (JSON.stringify(oldValue) !== JSON.stringify(baseValue)) {
-        if (field === 'sectionProfile') patch.sectionProfile = oldValue ?? null
+        if (field === 'sectionProfile') patch.sectionProfile = (oldValue as RackPart['sectionProfile']) ?? null
         else Object.assign(patch, { [field]: oldValue })
       }
     }
