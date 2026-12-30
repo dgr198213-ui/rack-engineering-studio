@@ -58,7 +58,7 @@ export function parseProject(raw: string): Project {
     }
   }
   for (const layer of project.layers) {
-    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string') {
+    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string' || typeof layer.visible !== 'boolean' || typeof layer.locked !== 'boolean') {
       throw new Error('El proyecto contiene una capa no válida.')
     }
   }
