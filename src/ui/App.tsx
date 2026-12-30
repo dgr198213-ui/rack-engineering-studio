@@ -15,6 +15,7 @@ import RackGeneratorPanel from './RackGeneratorPanel'
 import DistributionPanel from './DistributionPanel'
 import StlExportPanel from './StlExportPanel'
 import NormativaPanel from './NormativaPanel'
+import QuickActionsToolbar from './QuickActionsToolbar'
 
 const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector', dimension: 'Cota lineal', angularDimension: 'Cota angular', dimensionChain: 'Cadena de cotas' }
 const snap = (value: number) => Math.round(value / 100) * 100
@@ -423,6 +424,22 @@ export default function App() {
     </header>
     <section className="workspace">
       <aside>
+        <QuickActionsToolbar
+          selectedEntity={selected?.type === 'rackSystem' ? selected : null}
+          onAddRack={() => {
+            const rackGen = document.querySelector('.rack-generator-compact')
+            if (rackGen) rackGen.scrollIntoView({ behavior: 'smooth' })
+          }}
+          onExportDxf={exportDxf}
+          onExportProject={exportProject}
+          onDownloadReport={() => {
+            if (selected?.type === 'rackSystem') {
+              import('../engineering/technicalReport').then(m => m.downloadTechnicalReport(selected, project))
+            }
+          }}
+          onToggle3D={() => setShow3D(!show3D)}
+          show3D={show3D}
+        />
         <h3>Proyecto</h3>
         <CatalogImportPanel />
         <label className="field-label" htmlFor="project-name">Nombre</label>

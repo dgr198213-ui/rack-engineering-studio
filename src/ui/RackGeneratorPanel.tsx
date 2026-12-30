@@ -25,6 +25,15 @@ const TYPOLOGY_LABELS: Record<TypologyId, string> = {
   mezzanine: 'Entreplanta',
 }
 
+const TYPOLOGY_ICONS: Record<TypologyId, string> = {
+  conventional: '▤',
+  cantilever: '⚓',
+  'drive-in': '▶',
+  'push-back': '↩',
+  'pallet-live': '↻',
+  mezzanine: '⇡',
+}
+
 const CREATORS = {
   conventional: createConventionalRack,
   cantilever: createCantileverRack,
@@ -37,9 +46,14 @@ const CREATORS = {
 export default function RackGeneratorPanel({ onAddSystem, isLayerLocked, setStatus }: Props) {
   const [typology, setTypology] = useState<TypologyId>('conventional')
   const [values, setValues] = useState<Record<string, number | boolean | string>>(() => getDefaultValues('conventional'))
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const typologies = listTypologies()
   const currentDef = typologies.find(t => t.id === typology)
-
+  
+  // Get essential parameters (first 6) vs advanced
+  const essentialParams = currentDef?.parameters.slice(0, 6) ?? []
+  const advancedParams = currentDef?.parameters.slice(6) ?? []
+  
   function handleTypologyChange(newTypology: TypologyId) {
     setTypology(newTypology)
     setValues(getDefaultValues(newTypology))
@@ -69,27 +83,33 @@ export default function RackGeneratorPanel({ onAddSystem, isLayerLocked, setStat
   }
 
   return (
-    <section className="rack-generator-panel">
-      <h3>Generador de sistemas</h3>
-      <label className="field-label">
-        Tipología
-        <select
-          className="text-input"
-          value={typology}
-          onChange={e => handleTypologyChange(e.target.value as TypologyId)}
-        >
+    <div className="rack-generator-compact">
+      <div className="typology-selector">
+        <label className="field-label">Tipología</label>
+        <div className="typology-grid">
           {typologies.map(t => (
-            <option key={t.id} value={t.id}>{TYPOLOGY_LABELS[t.id]}</option>
+            <button
+              key={t.id}
+              type="button"
+              className={`typology-option ${typology === t.id ? 'active' : ''}`}
+              onClick={() => handleTypologyChange(t.id)}
+              title={t.description}
+            >
+              <span className="typology-icon">{TYPOLOGY_ICONS[t.id]}</span>
+              <span className="typology-name">{TYPOLOGY_LABELS[t.id]}</span>
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
+      
       {currentDef && (
-        <p className="hint">{currentDef.description}</p>
+        <p className="hint typology-description">{currentDef.description}</p>
       )}
-      <div className="property-grid">
-        {currentDef?.parameters.map(param => (
-          <label key={param.key}>
-            <span>{param.label} {param.unit !== 'boolean' && `(${param.unit})`}</span>
+      
+      <div className="property-grid compact">
+        {essentialParams.map(param => (
+          <label key={param.key} className="param-field">
+            <span>{param.label}</span>
             {param.unit === 'boolean' ? (
               <input
                 type="checkbox"
@@ -109,9 +129,46 @@ export default function RackGeneratorPanel({ onAddSystem, isLayerLocked, setStat
           </label>
         ))}
       </div>
-      <button className="btn" onClick={handleAdd}>
-        ＋ Añadir sistema {TYPOLOGY_LABELS[typology]}
+      
+      {advancedParams.length > 0 && (
+        <button
+          type="button"
+          className="btn-link"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+        >
+          {showAdvanced ? '− Menos opciones' : '+ Más opciones'}
+        </button>
+      )}
+      
+      {showAdvanced && advancedParams.length > 0 && (
+        <div className="property-grid compact advanced">
+          {advancedParams.map(param => (
+            <label key={param.key} className="param-field">
+              <span>{param.label}</span>
+              {param.unit === 'boolean' ? (
+                <input
+                  type="checkbox"
+                  checked={Boolean(values[param.key])}
+                  onChange={e => handleValueChange(param.key, e.target.checked)}
+                />
+              ) : (
+                <input
+                  type="number"
+                  min={param.min}
+                  max={param.max}
+                  step={param.unit === 'count' ? 1 : 10}
+                  value={Number(values[param.key] ?? param.defaultValue ?? 0)}
+                  onChange={e => handleValueChange(param.key, Number(e.target.value))}
+                />
+              )}
+            </label>
+          ))}
+        </div>
+      )}
+      
+      <button className="btn primary full-width" onClick={handleAdd}>
+        ＋ Añadir {TYPOLOGY_LABELS[typology]}
       </button>
-    </section>
+    </div>
   )
 }
