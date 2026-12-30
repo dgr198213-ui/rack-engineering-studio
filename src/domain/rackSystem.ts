@@ -128,6 +128,55 @@ function makeParts(input: RackInput): RackPart[] {
   return parts
 }
 
+function makeCantileverParts(input: RackInput): RackPart[] {
+  const parts: RackPart[] = []
+  const add = (semanticKey: string, kind: RackPart['kind'], name: string, x: number, y: number, z: number, width: number, depth: number, height: number, sectionProfile?: RackPart['sectionProfile']) => {
+    parts.push({ id: `part:${semanticKey}`, semanticKey, kind, name, x, y, z, width, depth, height, ...(sectionProfile ? { sectionProfile } : {}) })
+  }
+  const { depthMm, heightMm, levels, uprightWidthMm } = input
+  const armCount = input.armCount ?? 2
+  const armLengthMm = input.armLengthMm ?? 1200
+  const columnCount = input.columnCount ?? 3
+  const columnSpacingMm = input.columnSpacingMm ?? 2000
+  const post = Math.max(70, uprightWidthMm)
+  const base = 200
+  
+  const columnSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: post, depthMm: post, thicknessMm: 3, provenance: 'generic-illustrative', manufacturer: null }
+  const armSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: 80, depthMm: 60, thicknessMm: 2.5, lipMm: 10, provenance: 'generic-illustrative', manufacturer: null }
+  
+  // Columns along the row
+  for (let col = 0; col < columnCount; col++) {
+    const x = col * columnSpacingMm
+    for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
+      add(`column:${col + 1}:${side}`, 'cantileverColumn', `Columna ${col + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x - post / 2, y, 0, post, post, heightMm, columnSection)
+      add(`column:${col + 1}:base:${side}`, 'basePlate', `Placa base columna ${col + 1} ${side}`, x - post / 2, y - post / 2, 0, base, base, 15)
+      if (input.includeAnchors) {
+        for (const [anchorIndex, ax] of [x - post / 2 + 30, x + post / 2 - 30].entries()) {
+          add(`column:${col + 1}:anchor:${side}:${anchorIndex + 1}`, 'anchor', `Anclaje columna ${col + 1} ${side} ${anchorIndex + 1}`, ax - 12, y + post / 2 - 12, 0, 24, 24, 45)
+        }
+      }
+    }
+  }
+  
+  // Arms at each level, on both sides of each column
+  for (let col = 0; col < columnCount; col++) {
+    const x = col * columnSpacingMm
+    for (let level = 0; level < levels; level++) {
+      const z = (level + 1) * heightMm / (levels + 1)
+      for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
+        for (let arm = 0; arm < armCount; arm++) {
+          const armY = side === 'front' ? y + post + arm * (armLengthMm / armCount) : y - post - (arm + 1) * (armLengthMm / armCount)
+          const armX = x - 40
+          add(`column:${col + 1}:level:${level + 1}:arm:${side}:${arm + 1}`, 'cantileverArm', `Brazó cantiléver columna ${col + 1} nivel ${level + 1} ${side} ${arm + 1}`,
+            armX, armY, z, 80, armLengthMm / armCount - 20, 100, armSection)
+        }
+      }
+    }
+  }
+  
+  return parts
+}
+
 function inferLegacyOverrides(previousParts: readonly RackPart[], generatedParts: readonly RackPart[]): RackPartOverride[] {
   const generatedByName = new Map(generatedParts.map(part => [`${part.kind}|${part.name}`, part]))
   const fields = ['name', 'x', 'y', 'z', 'width', 'depth', 'height', 'sectionProfile'] as const
@@ -171,7 +220,7 @@ export function getOrphanedRackOverrideKeys(system: Pick<RackSystem, 'parts' | '
 export function createConventionalRack(input: RackInput, id: string): RackSystem {
   const post = Math.max(70, input.uprightWidthMm)
   return {
-    id, name: 'Sistema convencional', layerId: 'equipment', type: 'rackSystem',
+    id, name: 'Sistema convencional', layerId: 'equipment', type: 'rackSystem', typology: 'conventional',
     bounds: { x: input.x - post / 2, y: input.y - post / 2, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post },
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
@@ -180,11 +229,29 @@ export function createConventionalRack(input: RackInput, id: string): RackSystem
   }
 }
 
+export function createCantileverRack(input: RackInput, id: string): RackSystem {
+  const post = Math.max(70, input.uprightWidthMm)
+  const columnCount = input.columnCount ?? 3
+  const columnSpacingMm = input.columnSpacingMm ?? 2000
+  const armLengthMm = input.armLengthMm ?? 1200
+  const totalWidth = (columnCount - 1) * columnSpacingMm + post + armLengthMm * 2
+  return {
+    id, name: 'Sistema cantiléver', layerId: 'equipment', type: 'rackSystem', typology: 'cantilever',
+    bounds: { x: input.x - post / 2 - armLengthMm, y: input.y - post / 2 - armLengthMm, width: totalWidth, height: input.depthMm + post + armLengthMm * 2 },
+    bayCount: columnCount - 1, bayWidthMm: columnSpacingMm, depthMm: input.depthMm, heightMm: input.heightMm,
+    levels: input.levels, palletsPerLevel: 0, palletWidthMm: 0, palletDepthMm: 0,
+    uprightWidthMm: input.uprightWidthMm, bracePanels: 0, includeAnchors: input.includeAnchors, includeProtectors: false,
+    armCount: input.armCount ?? 2, armLengthMm, columnCount, columnSpacingMm,
+    partOverrides: [], suppressedPartKeys: [], parts: makeCantileverParts(input),
+  }
+}
+
 export function regenerateRackSystem(system: RackSystem): RackSystem {
   const post = Math.max(70, system.uprightWidthMm)
   // bounds stores the outer extent (origin minus half an upright), not the generator origin.
   const input = { ...system, x: system.bounds.x + post / 2, y: system.bounds.y + post / 2 }
-  const generated = makeParts(input)
+  const typology = system.typology ?? 'conventional'
+  const generated = typology === 'cantilever' ? makeCantileverParts(input) : makeParts(input)
   const inferred = inferLegacyOverrides(system.parts, generated)
   const overrides = [...(system.partOverrides ?? [])]
   for (const candidate of inferred) {
@@ -192,6 +259,19 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
   }
   const suppressed = new Set(system.suppressedPartKeys ?? [])
   const parts = applyPartOverrides(generated.filter(part => !part.semanticKey || !suppressed.has(part.semanticKey)), overrides)
+  if (typology === 'cantilever') {
+    const columnCount = system.columnCount ?? 3
+    const columnSpacingMm = system.columnSpacingMm ?? 2000
+    const armLengthMm = system.armLengthMm ?? 1200
+    const totalWidth = (columnCount - 1) * columnSpacingMm + post + armLengthMm * 2
+    return {
+      ...system,
+      bounds: { ...system.bounds, width: totalWidth, height: system.depthMm + post + armLengthMm * 2 },
+      partOverrides: overrides,
+      suppressedPartKeys: [...suppressed],
+      parts,
+    }
+  }
   return {
     ...system,
     bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post },
