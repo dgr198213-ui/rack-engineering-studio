@@ -63,7 +63,7 @@ export function projectToDxf(project: Project): string {
   const geometry = entities.flatMap(entity => entityGeometry(entity, layerName(layerById.get(entity.layerId), entity.layerId)))
   const records: Pair[] = [
     pair(0,'SECTION'),pair(2,'HEADER'),
-    pair(9,'$ACADVER'),pair(1,'AC1009'),
+    pair(9,'$ACADVER'),pair(1,'AC1015'),
     pair(9,'$INSUNITS'),pair(70,4),
     pair(0,'ENDSEC'),
     pair(0,'SECTION'),pair(2,'TABLES'),
