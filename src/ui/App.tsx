@@ -3,8 +3,7 @@ import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
 import { createProject, type AngularDimension, type DimensionChain, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
-import { createConventionalRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
-import { validateConventionalRack } from '../domain/parametric'
+import { getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
 import { createSectionContours } from '../geometry/sectionProfiles'
 import { angularDimensionBounds, angularDimensionSweep, dimensionBounds, dimensionChainBounds, dimensionLength } from '../domain/dimensions'
 import { projectToDxf } from '../domain/dxfExport'
@@ -12,6 +11,9 @@ import { emptyProjectHistory, recordProjectChange, redoProjectChange, undoProjec
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 import CatalogImportPanel from './CatalogImportPanel'
+import RackGeneratorPanel from './RackGeneratorPanel'
+import DistributionPanel from './DistributionPanel'
+import StlExportPanel from './StlExportPanel'
 
 const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector', dimension: 'Cota lineal', angularDimension: 'Cota angular', dimensionChain: 'Cadena de cotas' }
 const snap = (value: number) => Math.round(value / 100) * 100
@@ -29,7 +31,6 @@ export default function App() {
   const [tool, setTool] = useState<Tool>('select')
   const [view, setView] = useState<View>('plan')
   const [show3D, setShow3D] = useState(false)
-  const [rackConfig, setRackConfig] = useState({ bayCount: 3, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 10, includeAnchors: true, includeProtectors: true })
   const [scale, setScale] = useState(0.055)
   const [origin, setOrigin] = useState<Point>({ x: -1000, y: -1000 })
   const [workspaceMode, setWorkspaceMode] = useState<'model'|'layout'>('model')
@@ -192,17 +193,6 @@ export default function App() {
     update(current => ({ ...current, entities:[...current.entities,entity] }))
     setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null)
     setStatus(`Cadena de cotas creada: ${distinct.length-1} tramos`)
-  }
-
-  function addRackSystem() {
-    if (isLayerLocked('equipment')) { setStatus('No se puede añadir el sistema: la capa Equipamiento está bloqueada.'); return }
-    const issues = validateConventionalRack({ ...rackConfig, x: 0, y: 0 })
-    if (issues.length) { setStatus(issues.map(issue => issue.message).join(' ')); return }
-    const id = crypto.randomUUID()
-    const system = createConventionalRack({ ...rackConfig, x: 0, y: 0 }, id)
-    system.name = `Convencional ${project.entities.filter(e => e.type === 'rackSystem').length + 1}`
-    update(current => ({ ...current, entities: [...current.entities, system] }))
-    setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null); setTool('select'); setView('plan'); setStatus('Sistema convencional paramétrico añadido')
   }
 
   function patchPart(patch: Partial<NonNullable<typeof selectedPart>>) {
@@ -437,14 +427,24 @@ export default function App() {
         <label className="field-label" htmlFor="project-name">Nombre</label>
         <input id="project-name" className="text-input" value={projectName} onChange={event => setProjectName(event.target.value)} onBlur={() => update(current => ({ ...current, name: projectName.trim() || 'Proyecto sin nombre' }))}/>
         <div className="meta">Unidades: mm · {project.entities.length} elementos</div><section className="layer-manager"><div className="layer-manager-heading"><b>Capas</b><button type="button" onClick={addLayer}>＋ Capa</button></div>{project.layers.map((layer,index) => <div className="layer-row" key={layer.id}><input className="layer-name-input" aria-label="Nombre de capa" value={layer.name} onChange={event => patchLayer(layer.id,{name:event.target.value})}/><label><input type="checkbox" checked={layer.visible} onChange={event => patchLayer(layer.id,{visible:event.target.checked})}/> Visible</label><label><input type="checkbox" checked={layer.locked} onChange={event => patchLayer(layer.id,{locked:event.target.checked})}/> Bloqueada</label><div className="layer-order"><button type="button" aria-label={`Subir capa ${layer.name}`} disabled={index===0} onClick={()=>moveLayer(layer.id,-1)}>↑</button><button type="button" aria-label={`Bajar capa ${layer.name}`} disabled={index===project.layers.length-1} onClick={()=>moveLayer(layer.id,1)}>↓</button></div></div>)}</section><section className="selection-tools"><div><b>Selección</b><span>{selectedIds.length || (selectedId ? 1 : 0)} elemento(s)</span></div><div className="selection-actions"><button type="button" className="btn muted" disabled={!selectedIds.length && !selectedId} onClick={duplicateSelection}>Duplicar</button><button type="button" className="delete-wide" disabled={!selectedIds.length && !selectedId} onClick={removeSelection}>Eliminar</button></div><small>Ctrl/Cmd + clic para añadir o quitar elementos de la selección.</small></section>
-        <h3>Sistema convencional · generador</h3>
-        <div className="property-grid">
-          {([['bayCount','N.º vanos'],['bayWidthMm','Ancho vano'],['depthMm','Profundidad'],['heightMm','Altura'],['levels','N.º niveles'],['palletsPerLevel','Palets / nivel']] as const).map(([key,label]) => <label key={key}><span>{label}</span><input type="number" min="1" value={rackConfig[key]} onChange={event => setRackConfig(current => ({ ...current, [key]: Math.max(1, Number(event.target.value)) }))}/></label>)}
-        </div>
-        <label className="check"><input type="checkbox" checked={rackConfig.includeAnchors} onChange={event => setRackConfig(current => ({ ...current, includeAnchors: event.target.checked }))}/> Mostrar símbolos de anclaje</label>
-        <label className="check"><input type="checkbox" checked={rackConfig.includeProtectors} onChange={event => setRackConfig(current => ({ ...current, includeProtectors: event.target.checked }))}/> Mostrar protectores</label>
-        <button className="btn" onClick={addRackSystem}>＋ Añadir sistema completo</button>
-        <p className="hint">El conjunto se inserta en el origen. Planta, alzado y perfil se generan desde un mismo modelo.</p>
+        <DistributionPanel
+          entities={project.entities}
+          selectedIds={selectedIds.length ? selectedIds : selectedId ? [selectedId] : []}
+          onEntitiesChange={entities => update(current => ({ ...current, entities }))}
+          setStatus={setStatus}
+        />
+        <RackGeneratorPanel
+          onAddSystem={system => {
+            update(current => ({ ...current, entities: [...current.entities, system] }))
+            setSelectedId(system.id)
+            setSelectedIds([system.id])
+            setSelectedPartId(null)
+            setTool('select')
+            setView('plan')
+          }}
+          isLayerLocked={isLayerLocked}
+          setStatus={setStatus}
+        />
         <h3>Herramientas</h3>
         {([['Navegación', ['select']], ['Anotación', ['dimension','angularDimension','dimensionChain']], ['Edificio', ['column','wall','door','zone']], ['Estantería', ['rackBay','rackFrame']], ['Componentes', ['rackBeam','rackDiagonal','rackHorizontal','rackBasePlate','rackAnchor','rackProtector']]] as const).map(([group, keys]) => <details className="tool-group" key={group} open={group === 'Navegación' || group === 'Estantería'}><summary>{group}</summary><div className="tool-group-items">{keys.map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}</div></details>)}
         <p className="hint">{tool === 'dimension' ? 'Cota lineal: marca dos puntos. Esc cancela el punto inicial.' : tool === 'angularDimension' ? 'Cota angular: marca el primer brazo, el vértice y el segundo brazo.' : tool === 'dimensionChain' ? 'Cadena: marca los puntos consecutivos y pulsa Enter para terminar; Esc cancela.' : 'Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano.'} Las posiciones se ajustan a una retícula de 100 mm.</p>
@@ -478,7 +478,7 @@ export default function App() {
         {workspaceMode === 'model' ? <div className="model-workspace">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas}/ >}
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <><Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/><StlExportPanel system={rack} setStatus={setStatus}/></> : <div className="empty-3d">Añade o selecciona un sistema para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
         </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
