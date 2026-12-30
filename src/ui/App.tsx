@@ -70,7 +70,7 @@ export default function App() {
     const system = createConventionalRack({ ...rackConfig, x: 0, y: 0 }, id)
     system.name = `Convencional ${project.entities.filter(e => e.type === 'rackSystem').length + 1}`
     update(current => ({ ...current, entities: [...current.entities, system] }))
-    setSelectedId(id); setSelectedPartId(null); setTool('select'); setView('plan'); setStatus('Sistema convencional paramétrico añadido')
+    setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null); setTool('select'); setView('plan'); setStatus('Sistema convencional paramétrico añadido')
   }
 
   function patchPart(patch: Partial<NonNullable<typeof selectedPart>>) {
@@ -88,6 +88,7 @@ export default function App() {
     })
     update(current => ({ ...current, entities: [...current.entities, copy] }))
     setSelectedId(id)
+    setSelectedIds([id])
     setSelectedPartId(null)
     setShow3D(false)
     setView('plan')
@@ -137,6 +138,7 @@ export default function App() {
     else return
     update(current => ({ ...current, entities: [...current.entities, entity] }))
     setSelectedId(id)
+    setSelectedIds([id])
     setStatus(`${entity.name} añadido`)
   }
 
@@ -184,7 +186,7 @@ export default function App() {
     if (!file) return
     try {
       const imported = parseProject(await file.text())
-      setProject(imported); setProjectName(imported.name); setSelectedId(null); setSelectedPartId(null)
+      setProject(imported); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
       setStatus(`Proyecto importado: ${imported.name}`)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo importar el archivo')
@@ -221,13 +223,13 @@ export default function App() {
 
   function removeEntity(id: string) {
     update(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== id) }))
-    setSelectedId(null); setSelectedPartId(null); setStatus('Elemento eliminado')
+    setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Elemento eliminado')
   }
 
   function newProject() {
     if (project.entities.length && !window.confirm('¿Crear un proyecto nuevo? Los cambios no exportados se perderán.')) return
     const next = createProject()
-    setProject(next); setProjectName(next.name); setSelectedId(null); setSelectedPartId(null); setStatus('Proyecto nuevo')
+    setProject(next); setProjectName(next.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Proyecto nuevo')
   }
 
   function updateBounds(key: 'x' | 'y' | 'width' | 'height', value: number) {
