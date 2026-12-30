@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
-import type { Dimension, Entity, Layer, Point, RackSystem, Rect } from '../domain/model'
+import type { AngularDimension, Dimension, DimensionChain, Entity, Layer, Point, RackSystem, Rect } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
-import { dimensionBounds, dimensionLabel, dimensionLength, dimensionOffsetPoints } from '../domain/dimensions'
+import { angularDimensionArcPoints, angularDimensionBounds, angularDimensionLabel, dimensionBounds, dimensionChainBounds, dimensionChainSegments, dimensionLabel, dimensionLength, dimensionOffsetPoints } from '../domain/dimensions'
 
-export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector' | 'dimension'
+export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector' | 'dimension' | 'angularDimension' | 'dimensionChain'
 export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
   entities: Entity[]; layers: Layer[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
   selectedPartId: string | null; onSelectPart: (id: string | null) => void; profileFrameIndex: number
   selectedIds: string[]; onSelectMany: (ids: string[]) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
-  onPlace: (point: Point) => void; onCreateDimension: (start: Point, end: Point) => void; onSelect: (id: string | null) => void
+  onPlace: (point: Point) => void; onCreateDimension: (start: Point, end: Point) => void; onCreateAngularDimension: (vertex: Point, start: Point, end: Point) => void; onCreateDimensionChain: (points: Point[]) => void; onSelect: (id: string | null) => void
   onMoveMany: (ids: string[], delta: Point) => void; onMoveStart: () => void; onMoveEnd: () => void
 }
 
 function projectedBounds(entity: Entity, view: View): Rect | null {
-  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
+  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null\n  if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null\n  if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
   if (entity.type !== 'rackSystem') return view === 'plan' && entity.type !== 'wall' ? entity.bounds : null
   if (view === 'plan') return entity.bounds
   if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
@@ -83,6 +83,29 @@ function drawDimension(ctx: CanvasRenderingContext2D, dimension: Dimension, poin
   ctx.restore()
 }
 
+function drawAngularDimension(ctx: CanvasRenderingContext2D, dimension: AngularDimension, point: (p: Point) => Point, selected: boolean) {
+  const arc = angularDimensionArcPoints(dimension, 32).map(point)
+  const vertex = point(dimension.vertex), start = point(dimension.start), end = point(dimension.end)
+  ctx.save()
+  ctx.strokeStyle = selected ? '#0d9488' : '#b45309'
+  ctx.fillStyle = selected ? '#0d9488' : '#92400e'
+  ctx.lineWidth = 1.3
+  const line = (a: Point, b: Point) => { ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke() }
+  line(vertex,start); line(vertex,end)
+  ctx.beginPath(); arc.forEach((p,index)=>index===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y)); ctx.stroke()
+  const middle = arc[Math.floor(arc.length/2)]
+  const label = angularDimensionLabel(dimension)
+  ctx.font = '11px sans-serif'; ctx.textAlign = 'center'
+  const width = ctx.measureText(label).width
+  ctx.fillStyle = '#fff'; ctx.fillRect(middle.x-width/2-3,middle.y-15,width+6,14)
+  ctx.fillStyle = selected ? '#0d9488' : '#92400e'; ctx.fillText(label,middle.x,middle.y-4)
+  ctx.restore()
+}
+
+function drawDimensionChain(ctx: CanvasRenderingContext2D, chain: DimensionChain, point: (p: Point) => Point, selected: boolean) {
+  for (const segment of dimensionChainSegments(chain)) drawDimension(ctx, segment, point, selected)
+}
+
 function distanceToSegment(p:Point,a:Point,b:Point) {
  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy
  const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0
@@ -124,11 +147,11 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
-  const [dimensionStart, setDimensionStart] = useState<Point | null>(null)
+  const [dimensionStart, setDimensionStart] = useState<Point | null>(null)\n  const [angularPoints, setAngularPoints] = useState<Point[]>([])\n  const [chainPoints, setChainPoints] = useState<Point[]>([])
   const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false)
   const isLayerLocked = (entity: Entity) => layers.find(layer => layer.id === entity.layerId)?.locked === true
 
-  useEffect(() => { setDimensionStart(null) }, [tool, view])
+  useEffect(() => { setDimensionStart(null); setAngularPoints([]); setChainPoints([]) }, [tool, view])\n\n  useEffect(() => {\n    const finish = (event: KeyboardEvent) => {\n      if (event.key === 'Escape') { setChainPoints([]); setAngularPoints([]); setDimensionStart(null) }\n      if (tool === 'dimensionChain' && event.key === 'Enter' && chainPoints.length >= 2) { event.preventDefault(); onCreateDimensionChain(chainPoints); setChainPoints([]) }\n    }\n    window.addEventListener('keydown', finish)\n    return () => window.removeEventListener('keydown', finish)\n  }, [tool, chainPoints, onCreateDimensionChain])
 
   useEffect(() => {
     const canvas = ref.current
@@ -154,7 +177,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of visibleEntities) {
         const selected = entity.id === selectedId || selectedIds.includes(entity.id)
-        if (entity.type === 'dimension') { if (view === 'plan') drawDimension(ctx, entity, point, selected); continue }
+        if (entity.type === 'dimension') { if (view === 'plan') drawDimension(ctx, entity, point, selected); continue }\n        if (entity.type === 'angularDimension') { if (view === 'plan') drawAngularDimension(ctx, entity, point, selected); continue }\n        if (entity.type === 'dimensionChain') { if (view === 'plan') drawDimensionChain(ctx, entity, point, selected); continue }
         if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId,profileFrameIndex);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
@@ -211,14 +234,14 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
           ctx.fillStyle = '#334155'; ctx.font = '10px sans-serif'; ctx.fillText(entity.name, topLeft.x + 3, topLeft.y + height + 12)
         }
       }
-      if (dimensionStart) { const marker = point(dimensionStart); ctx.strokeStyle = '#b45309'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(marker.x, marker.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
+      for (const pending of [...angularPoints, ...chainPoints, ...(dimensionStart ? [dimensionStart] : [])]) { const marker = point(pending); ctx.strokeStyle = '#b45309'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(marker.x, marker.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
       const zero = point({ x: 0, y: 0 }); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(zero.x - 8, zero.y); ctx.lineTo(zero.x + 8, zero.y); ctx.moveTo(zero.x, zero.y - 8); ctx.lineTo(zero.x, zero.y + 8); ctx.stroke()
     }
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex, dimensionStart])
+  }, [visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex, dimensionStart, angularPoints, chainPoints])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -229,11 +252,17 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
   }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
-    if (tool === 'dimension' && view === 'plan') {
+    if ((tool === 'dimension' || tool === 'angularDimension' || tool === 'dimensionChain') && view === 'plan') {
       if (layers.find(layer => layer.id === 'annotations')?.locked || layers.find(layer => layer.id === 'annotations')?.visible === false) return
       const point = worldPoint(event)
-      if (!dimensionStart) setDimensionStart(point)
-      else { onCreateDimension(dimensionStart, point); setDimensionStart(null) }
+      if (tool === 'dimension') {
+        if (!dimensionStart) setDimensionStart(point)
+        else { onCreateDimension(dimensionStart, point); setDimensionStart(null) }
+      } else if (tool === 'angularDimension') {
+        const next = [...angularPoints, point]
+        if (next.length === 3) { onCreateAngularDimension(next[1], next[0], next[2]); setAngularPoints([]) }
+        else setAngularPoints(next)
+      } else setChainPoints(current => [...current, point])
       return
     }
     if (tool !== 'select') return
