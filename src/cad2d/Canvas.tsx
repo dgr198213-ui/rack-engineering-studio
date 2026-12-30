@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { Dimension, Entity, Layer, Point, RackSystem, Rect } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
+import { dimensionBounds, dimensionLabel, dimensionLength, dimensionOffsetPoints } from '../domain/dimensions'
 
 export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector' | 'dimension'
 export type View = 'plan' | 'elevation' | 'profile'
@@ -13,14 +14,6 @@ type Props = {
   onMoveMany: (ids: string[], delta: Point) => void
 }
 
-function dimensionBounds(dimension: Dimension): Rect {
-  const dx = dimension.end.x - dimension.start.x, dy = dimension.end.y - dimension.start.y
-  const length = Math.hypot(dx, dy) || 1
-  const ox = -dy / length * dimension.offsetMm, oy = dx / length * dimension.offsetMm
-  const a = { x: dimension.start.x + ox, y: dimension.start.y + oy }
-  const b = { x: dimension.end.x + ox, y: dimension.end.y + oy }
-  return { x: Math.min(dimension.start.x, dimension.end.x, a.x, b.x), y: Math.min(dimension.start.y, dimension.end.y, a.y, b.y), width: Math.max(1, Math.max(dimension.start.x, dimension.end.x, a.x, b.x) - Math.min(dimension.start.x, dimension.end.x, a.x, b.x)), height: Math.max(1, Math.max(dimension.start.y, dimension.end.y, a.y, b.y) - Math.min(dimension.start.y, dimension.end.y, a.y, b.y)) }
-}
 function projectedBounds(entity: Entity, view: View): Rect | null {
   if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
   if (entity.type !== 'rackSystem') return view === 'plan' && entity.type !== 'wall' ? entity.bounds : null
@@ -58,14 +51,11 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
  ctx.restore()
 }
 function drawDimension(ctx: CanvasRenderingContext2D, dimension: Dimension, point: (p: Point) => Point, selected: boolean) {
-  const dx = dimension.end.x - dimension.start.x, dy = dimension.end.y - dimension.start.y
-  const length = Math.hypot(dx, dy)
+  const length = dimensionLength(dimension)
   if (length < 0.001) return
-  const nx = -dy / length, ny = dx / length
-  const offset = dimension.offsetMm
   const a = point(dimension.start), b = point(dimension.end)
-  const da = point({ x: dimension.start.x + nx * offset, y: dimension.start.y + ny * offset })
-  const db = point({ x: dimension.end.x + nx * offset, y: dimension.end.y + ny * offset })
+  const offsetPoints = dimensionOffsetPoints(dimension)
+  const da = point(offsetPoints.start), db = point(offsetPoints.end)
   ctx.save()
   ctx.strokeStyle = selected ? '#0d9488' : '#b45309'
   ctx.fillStyle = selected ? '#0d9488' : '#92400e'
@@ -81,7 +71,7 @@ function drawDimension(ctx: CanvasRenderingContext2D, dimension: Dimension, poin
     line(tip, { x: tip.x + ux * size - px * size * .45, y: tip.y + uy * size - py * size * .45 })
   }
   arrow(da, db); arrow(db, da)
-  const label = dimension.label?.trim() || `${Math.round(length).toLocaleString('es-ES')} mm`
+  const label = dimensionLabel(dimension)
   ctx.font = '11px sans-serif'
   const mid = { x: (da.x + db.x) / 2, y: (da.y + db.y) / 2 }
   const width = ctx.measureText(label).width
