@@ -16,6 +16,8 @@ import DistributionPanel from './DistributionPanel'
 import StlExportPanel from './StlExportPanel'
 import NormativaPanel from './NormativaPanel'
 import QuickActionsToolbar from './QuickActionsToolbar'
+import StatusBar from './StatusBar'
+import { useKeyboardShortcuts, getDefaultShortcuts } from './useKeyboardShortcuts'
 
 const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector', dimension: 'Cota lineal', angularDimension: 'Cota angular', dimensionChain: 'Cadena de cotas' }
 const snap = (value: number) => Math.round(value / 100) * 100
@@ -410,6 +412,18 @@ export default function App() {
     patchSelected({ bounds: { ...selected.bounds, [key]: value } } as Partial<Entity>)
   }
 
+  useKeyboardShortcuts(getDefaultShortcuts({
+    undo,
+    redo,
+    delete: removeSelection,
+    duplicate: duplicateSelection,
+    exportDxf,
+    exportProject,
+    toggle3D: () => setShow3D(v => !v),
+    fitView: () => fitView(),
+    newProject,
+  }))
+
   return <main className="shell">
     <header>
       <div className="brand"><b>RES</b><div><small>RACK ENGINEERING STUDIO</small><p>Diseño geométrico de instalaciones de almacenamiento</p></div></div>
@@ -503,5 +517,13 @@ export default function App() {
         </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
       </section>
     </section>
+    <StatusBar
+      project={project}
+      selectedCount={selectedIds.length || (selectedId ? 1 : 0)}
+      status={status}
+      scale={scale}
+      view={view}
+      show3D={show3D}
+    />
   </main>
 }
