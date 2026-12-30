@@ -30,7 +30,7 @@ export type RackPart = {
 }
 export type RackPartOverride = {
   semanticKey: string
-  patch: Partial<Pick<RackPart, 'name' | 'x' | 'y' | 'z' | 'width' | 'depth' | 'height' | 'sectionProfile'>>
+  patch: Partial<Pick<RackPart, 'name' | 'x' | 'y' | 'z' | 'width' | 'depth' | 'height'>> & { sectionProfile?: RackPartSectionProfile | null }
 }
 export type RackSystem = Base & {
   type: 'rackSystem'
