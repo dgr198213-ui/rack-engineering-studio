@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
-import { createProject, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride } from '../domain/model'
+import { createProject, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
 import { createConventionalRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
 import { validateConventionalRack } from '../domain/parametric'
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
@@ -32,6 +32,22 @@ export default function App() {
   const selected = project.entities.find(entity => entity.id === selectedId) ?? null
   const selectedPart = selected?.type === 'rackSystem' ? selected.parts.find(part => part.id === selectedPartId) ?? null : null
   const activeRack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem')
+  const visibleEntities = project.entities.filter(entity => project.layers.find(layer => layer.id === entity.layerId)?.visible !== false)
+  const isLayerLocked = (layerId: string) => project.layers.find(layer => layer.id === layerId)?.locked === true
+
+  function patchLayer(id: string, patch: Partial<Layer>) {
+    update(current => ({ ...current, layers: current.layers.map(layer => layer.id === id ? { ...layer, ...patch } : layer) }))
+    if (patch.visible === false && selected?.layerId === id) {
+      setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+    }
+  }
+
+  function addLayer() {
+    const index = project.layers.length + 1
+    const layer: Layer = { id: `layer-${crypto.randomUUID()}`, name: `Capa ${index}`, visible: true, locked: false }
+    update(current => ({ ...current, layers: [...current.layers, layer] }))
+    setStatus(`Capa ${layer.name} creada`)
+  }
 
   function panCanvas(delta: Point) { setOrigin(current => ({ x: current.x - delta.x / scale, y: current.y + delta.y / scale })) }
   function zoomCanvas(factor: number, anchor: Point) { const canvas=document.querySelector('.drawing-canvas') as HTMLCanvasElement|null; if(!canvas)return; const h=canvas.getBoundingClientRect().height; const world={x:anchor.x/scale+origin.x,y:(h-anchor.y)/scale+origin.y}; const next=Math.max(.005,Math.min(.5,scale*factor)); setOrigin({x:world.x-anchor.x/next,y:world.y-(h-anchor.y)/next}); setScale(next) }
@@ -45,7 +61,7 @@ export default function App() {
     const canvas = document.querySelector('.drawing-canvas') as HTMLCanvasElement | null
     if (!canvas) return
     const rect = canvas.getBoundingClientRect()
-    const boxes = project.entities.flatMap(entity => {
+    const boxes = visibleEntities.flatMap(entity => {
       if (entity.type === 'wall') return target === 'plan' ? [{ x: Math.min(entity.start.x, entity.end.x), y: Math.min(entity.start.y, entity.end.y), width: Math.abs(entity.end.x - entity.start.x), height: Math.abs(entity.end.y - entity.start.y) }] : []
       if (entity.type === 'rackSystem') {
         if (target === 'plan') return [entity.bounds]
@@ -75,6 +91,7 @@ export default function App() {
 
   function patchPart(patch: Partial<NonNullable<typeof selectedPart>>) {
     if (!selected || selected.type !== 'rackSystem' || !selectedPart) return
+    if (isLayerLocked(selected.layerId)) { setStatus('La capa del sistema está bloqueada. Desbloquéala para editar sus componentes.'); return }
     const semanticKey = selectedPart.semanticKey
     const overridePatch: RackPartOverride['patch'] = {
       ...patch,
@@ -138,9 +155,11 @@ export default function App() {
   }
 
   function place(rawPoint: Point) {
+    const targetLayerId = tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment'
+    if (isLayerLocked(targetLayerId)) { setStatus(`La capa ${project.layers.find(layer => layer.id === targetLayerId)?.name ?? targetLayerId} está bloqueada.`); return }
     const point = snapEnabled ? { x: snap(rawPoint.x), y: snap(rawPoint.y) } : rawPoint
     const id = crypto.randomUUID()
-    const base = { id, name: '', layerId: tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment' }
+    const base = { id, name: '', layerId: targetLayerId }
     let entity: Entity
     if (tool === 'column') entity = { ...base, name: `Pilar ${project.entities.filter(e => e.type === 'column').length + 1}`, type: 'column', bounds: { x: point.x - 100, y: point.y - 100, width: 200, height: 200 } }
     else if (tool === 'wall') entity = { ...base, name: `Muro ${project.entities.filter(e => e.type === 'wall').length + 1}`, type: 'wall', start: point, end: { x: point.x + 5000, y: point.y }, thickness: 150 }
@@ -165,7 +184,7 @@ export default function App() {
     if (!ids.length) return
     const selected = new Set(ids)
     update(current => ({ ...current, entities: current.entities.map(entity => {
-      if (!selected.has(entity.id)) return entity
+      if (!selected.has(entity.id) || current.layers.find(layer => layer.id === entity.layerId)?.locked) return entity
       if (entity.type === 'wall') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }
       return { ...entity, bounds: { ...entity.bounds, x: entity.bounds.x + delta.x, y: entity.bounds.y + delta.y } }
     }) }))
@@ -173,6 +192,7 @@ export default function App() {
 
   function patchSelected(patch: Partial<Entity>) {
     if (!selected) return
+    if (isLayerLocked(selected.layerId)) { setStatus('La capa del elemento está bloqueada. Desbloquéala para editarlo.'); return }
     update(current => ({ ...current, entities: current.entities.map(entity => entity.id === selected.id ? { ...entity, ...patch } as Entity : entity) }))
   }
 
@@ -216,7 +236,8 @@ export default function App() {
   function duplicateSelection() {
     const ids = selectedIds.length ? selectedIds : selectedId ? [selectedId] : []
     if (!ids.length) return
-    const originals = project.entities.filter(entity => ids.includes(entity.id))
+    const originals = project.entities.filter(entity => ids.includes(entity.id) && !isLayerLocked(entity.layerId))
+    if (!originals.length) { setStatus('No hay elementos editables en la selección: sus capas están bloqueadas.'); return }
     const copies = originals.map(entity => {
       const id = crypto.randomUUID()
       if (entity.type === 'wall') return { ...entity, id, name: entity.name + ' · copia', start: { x: entity.start.x + 1000, y: entity.start.y + 1000 }, end: { x: entity.end.x + 1000, y: entity.end.y + 1000 } }
@@ -232,8 +253,12 @@ export default function App() {
 
   function removeSelection() {
     const ids = selectedIds.length ? selectedIds : selectedId ? [selectedId] : []
-    if (!ids.length || !window.confirm(`¿Eliminar ${ids.length} elemento(s) seleccionado(s)?`)) return
-    update(current => ({ ...current, entities: current.entities.filter(entity => !ids.includes(entity.id)) }))
+    const deletable = project.entities.filter(entity => ids.includes(entity.id) && !isLayerLocked(entity.layerId))
+    const lockedCount = ids.length - deletable.length
+    if (!deletable.length) { setStatus('No se puede eliminar: todos los elementos seleccionados pertenecen a capas bloqueadas.'); return }
+    if (!window.confirm(`¿Eliminar ${deletable.length} elemento(s)? ${lockedCount ? `${lockedCount} elemento(s) bloqueado(s) se conservarán.` : ''}`)) return
+    const deletableIds = new Set(deletable.map(entity => entity.id))
+    update(current => ({ ...current, entities: current.entities.filter(entity => !deletableIds.has(entity.id)) }))
     setSelectedIds([])
     setSelectedId(null)
     setSelectedPartId(null)
@@ -241,6 +266,8 @@ export default function App() {
   }
 
   function removeEntity(id: string) {
+    const entity = project.entities.find(item => item.id === id)
+    if (entity && isLayerLocked(entity.layerId)) { setStatus('No se puede eliminar: la capa del elemento está bloqueada.'); return }
     update(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== id) }))
     setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Elemento eliminado')
   }
@@ -271,7 +298,7 @@ export default function App() {
         <h3>Proyecto</h3>
         <label className="field-label" htmlFor="project-name">Nombre</label>
         <input id="project-name" className="text-input" value={projectName} onChange={event => setProjectName(event.target.value)} onBlur={() => update(current => ({ ...current, name: projectName.trim() || 'Proyecto sin nombre' }))}/>
-        <div className="meta">Unidades: mm · {project.entities.length} elementos</div><section className="selection-tools"><div><b>Selección</b><span>{selectedIds.length || (selectedId ? 1 : 0)} elemento(s)</span></div><div className="selection-actions"><button type="button" className="btn muted" disabled={!selectedIds.length && !selectedId} onClick={duplicateSelection}>Duplicar</button><button type="button" className="delete-wide" disabled={!selectedIds.length && !selectedId} onClick={removeSelection}>Eliminar</button></div><small>Ctrl/Cmd + clic para añadir o quitar elementos de la selección.</small></section>
+        <div className="meta">Unidades: mm · {project.entities.length} elementos</div><section className="layer-manager"><div className="layer-manager-heading"><b>Capas</b><button type="button" onClick={addLayer}>＋ Capa</button></div>{project.layers.map(layer => <div className="layer-row" key={layer.id}><span title={layer.name}>{layer.name}</span><label><input type="checkbox" checked={layer.visible} onChange={event => patchLayer(layer.id,{visible:event.target.checked})}/> Visible</label><label><input type="checkbox" checked={layer.locked} onChange={event => patchLayer(layer.id,{locked:event.target.checked})}/> Bloqueada</label></div>)}</section><section className="selection-tools"><div><b>Selección</b><span>{selectedIds.length || (selectedId ? 1 : 0)} elemento(s)</span></div><div className="selection-actions"><button type="button" className="btn muted" disabled={!selectedIds.length && !selectedId} onClick={duplicateSelection}>Duplicar</button><button type="button" className="delete-wide" disabled={!selectedIds.length && !selectedId} onClick={removeSelection}>Eliminar</button></div><small>Ctrl/Cmd + clic para añadir o quitar elementos de la selección.</small></section>
         <h3>Sistema convencional · generador</h3>
         <div className="property-grid">
           {([['bayCount','N.º vanos'],['bayWidthMm','Ancho vano'],['depthMm','Profundidad'],['heightMm','Altura'],['levels','N.º niveles'],['palletsPerLevel','Palets / nivel']] as const).map(([key,label]) => <label key={key}><span>{label}</span><input type="number" min="1" value={rackConfig[key]} onChange={event => setRackConfig(current => ({ ...current, [key]: Math.max(1, Number(event.target.value)) }))}/></label>)}
@@ -309,10 +336,10 @@ export default function App() {
         {workspaceMode === 'model' ? <div className="model-workspace">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onPan={panCanvas} onZoom={zoomCanvas}/ >}
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onPan={panCanvas} onZoom={zoomCanvas}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
-        </div> : <SheetLayout entities={project.entities} projectName={projectName}/> }
+        </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
       </section>
     </section>
   </main>
