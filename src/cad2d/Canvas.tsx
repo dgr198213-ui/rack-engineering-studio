@@ -6,7 +6,7 @@ export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 
 export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
-  selectedPartId: string | null; onSelectPart: (id: string | null) => void
+  selectedPartId: string | null; onSelectPart: (id: string | null) => void; profileFrameIndex: number
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
   onMove: (id: string, delta: Point) => void
@@ -18,7 +18,7 @@ function projectedBounds(entity: Entity, view: View): Rect | null {
   if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
   return { x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }
 }
-function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null) {
+function belongsToProfileFrame(part: RackSystem['parts'][number], frameIndex: number) {\n const frame = frameIndex + 1\n return part.name.startsWith(\`Montante \${frame} `) || part.name.startsWith(\`Placa base \${frame} `) || part.name.startsWith(\`Anclaje \${frame} `) || part.name.startsWith(\`Diagonal bastidor \${frame} `) || part.name.startsWith(\`Travesaño bastidor \${frame} `) || part.name === \`Protector \${frame}\`\n}\nfunction drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null, profileFrameIndex: number) {
  const color=selected?'#0d9488':'#334155'
  const rect=(x:number,y:number,w:number,h:number,fill=true)=>{const a=point({x,y:y+h}),b=point({x:x+w,y});const left=Math.min(a.x,b.x),top=Math.min(a.y,b.y),width=Math.abs(b.x-a.x),height=Math.abs(b.y-a.y);if(fill){ctx.fillStyle=color;ctx.fillRect(left,top,width,height)}else ctx.strokeRect(left,top,width,height)}
  const line=(x1:number,y1:number,x2:number,y2:number)=>{const a=point({x:x1,y:y1}),b=point({x:x2,y:y2});ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
@@ -31,14 +31,14 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
   for(const p of system.parts){const x=x0+p.x;if(p.kind==='upright'||p.kind==='beam'||p.kind==='pallet'||p.kind==='protector'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}}
  }else{
   const x0=system.bounds.y;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.depthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
-  for(const p of system.parts){if(p.x>0)continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){const a=p.axis?.start,b=p.axis?.end;line(system.bounds.y+(a?.y??p.y),a?.z??p.z,system.bounds.y+(b?.y??p.y+p.depth),b?.z??p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
+  for(const p of system.parts){if(!belongsToProfileFrame(p,profileFrameIndex))continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){const a=p.axis?.start,b=p.axis?.end;line(system.bounds.y+(a?.y??p.y),a?.z??p.z,system.bounds.y+(b?.y??p.y+p.depth),b?.z??p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
  }
  const picked = system.parts.find(p => p.id === selectedPartId)
  if (picked) {
   ctx.save(); ctx.strokeStyle = '#db2777'; ctx.lineWidth = 3; ctx.setLineDash([5,3])
   if (view === 'plan') rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false)
   else if (view === 'elevation') rect(system.bounds.x+picked.x,picked.z,picked.width,picked.height,false)
-  else if (picked.x<=0) { if(picked.kind==='diagonal'){const a=picked.axis?.start,b=picked.axis?.end;line(system.bounds.y+(a?.y??picked.y),a?.z??picked.z,system.bounds.y+(b?.y??picked.y+picked.depth),b?.z??picked.z+picked.height)} else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
+  else if (belongsToProfileFrame(picked,profileFrameIndex)) { if(picked.kind==='diagonal'){const a=picked.axis?.start,b=picked.axis?.end;line(system.bounds.y+(a?.y??picked.y),a?.z??picked.z,system.bounds.y+(b?.y??picked.y+picked.depth),b?.z??picked.z+picked.height)} else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
   ctx.restore()
  }
  ctx.restore()
@@ -48,7 +48,7 @@ function distanceToSegment(p:Point,a:Point,b:Point) {
  const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0
  return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))
 }
-function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View):{system:RackSystem;partId:string}|undefined {
+function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,profileFrameIndex:number):{system:RackSystem;partId:string}|undefined {
  for(const entity of [...entities].reverse()) {
   if(entity.type!=='rackSystem') continue
   for(const part of [...entity.parts].reverse()) {
@@ -58,7 +58,7 @@ function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View):{
     if(!['upright','beam','pallet','protector'].includes(part.kind)) continue
     x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
    } else {
-    if(part.x>0||!['upright','basePlate','anchor','diagonal','horizontal'].includes(part.kind)) continue
+    if(!belongsToProfileFrame(part,profileFrameIndex)||!['upright','basePlate','anchor','diagonal','horizontal','protector'].includes(part.kind)) continue
     x=entity.bounds.y+part.y;y=part.z;w=part.depth;h=part.height
     if(part.kind==='diagonal'){const a=part.axis?.start,b=part.axis?.end;const start={x:entity.bounds.y+(a?.y??part.y),y:a?.z??part.z};const end={x:entity.bounds.y+(b?.y??part.y+part.depth),y:b?.z??part.z+part.height};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id}}
    }
@@ -80,7 +80,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, onPlace, onSelect, onSelectPart, onMove, onPan, onZoom }: Props) {
+export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, onPlace, onSelect, onSelectPart, onMove, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: string; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
@@ -109,7 +109,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of entities) {
         const selected = entity.id === selectedId
-        if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
+        if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId,profileFrameIndex);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
           const a = point(entity.start), b = point(entity.end)
@@ -171,7 +171,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [entities, scale, origin, selectedId, selectedPartId, view])
+  }, [entities, scale, origin, selectedId, selectedPartId, view, profileFrameIndex])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -184,7 +184,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
     if (tool !== 'select') return
     const point = worldPoint(event)
-    const part=hitRackPart(entities,point,Math.max(80,8/scale),view)
+    const part=hitRackPart(entities,point,Math.max(80,8/scale),view,profileFrameIndex)
     if(part){onSelect(part.system.id);onSelectPart(part.partId);drag.current=null;return}
     onSelectPart(null)
     const found = hitTest(entities, point, 120 / scale, view)
