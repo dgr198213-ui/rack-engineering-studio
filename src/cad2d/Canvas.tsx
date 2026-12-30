@@ -230,7 +230,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
     if (tool === 'dimension' && view === 'plan') {
-      if (layers.find(layer => layer.id === 'annotations')?.locked) return
+      if (layers.find(layer => layer.id === 'annotations')?.locked || layers.find(layer => layer.id === 'annotations')?.visible === false) return
       const point = worldPoint(event)
       if (!dimensionStart) setDimensionStart(point)
       else { onCreateDimension(dimensionStart, point); setDimensionStart(null) }
