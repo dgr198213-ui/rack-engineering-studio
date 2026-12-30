@@ -27,6 +27,12 @@ describe('RES project persistence', () => {
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
+  it('rejects layer records without valid visibility and lock flags', () => {
+    const project = createProject('Invalid layer')
+    const raw = serializeProject(project).replace('"visible": true', '"visible": "yes"')
+    expect(() => parseProject(raw)).toThrow('El proyecto contiene una capa no válida.')
+  })
+
   it('rejects rack components with invalid dimensions', () => {
     const project = createProject('Invalid')
     project.entities.push({ id: 'anchor-1', name: 'Anclaje', layerId: 'equipment', type: 'rackComponent', componentKind: 'anchor', bounds: { x: 0, y: 0, width: -10, height: 40 }, thicknessMm: 20 })
