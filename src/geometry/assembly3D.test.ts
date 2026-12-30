@@ -28,7 +28,7 @@ describe('rack 3D assembly', () => {
     expect(assembly.bounds.size.z).toBe(6000)
   })
 
-  it('counts valid beam-to-upright references and rejects broken topology', () => {
+  it('keeps legacy beam-to-upright references valid and rejects broken topology', () => {
     const beam = { id: 'beam-1', name: 'Larguero', kind: 'beam' as const, x: 0, y: 0, z: 1000, width: 2000, depth: 100, height: 120, connections: [
       { targetPartId: 'upright-1', role: 'beam-end-left' as const, family: 'generic-beam-to-upright' as const, manufacturerDetail: 'unspecified' as const },
     ] }
@@ -45,8 +45,8 @@ describe('rack 3D assembly', () => {
     }, 'generated-rack')
     const assembly = buildRackAssembly3D(rack)
     const beams = rack.parts.filter(part => part.kind === 'beam')
-    expect(assembly.connectionCount).toBe(beams.length * 2)
-    expect(assembly.components).toHaveLength(rack.parts.length)
+    expect(assembly.connectionCount).toBe(beams.length * 14)
+    expect(assembly.components).toHaveLength(rack.parts.length)\n    expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)\n    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
   })
 
   it('includes extruded generic section wireframes in assembly bounds', () => {
