@@ -296,7 +296,7 @@ export default function App() {
   }
 
   function updateBounds(key: 'x' | 'y' | 'width' | 'height', value: number) {
-    if (!selected || selected.type === 'wall' || !Number.isFinite(value)) return
+    if (!selected || selected.type === 'wall' || selected.type === 'dimension' || !Number.isFinite(value)) return
     patchSelected({ bounds: { ...selected.bounds, [key]: value } } as Partial<Entity>)
   }
 
