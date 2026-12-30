@@ -80,6 +80,7 @@ export default function App() {
   }
 
   function addRackSystem() {
+    if (isLayerLocked('equipment')) { setStatus('No se puede añadir el sistema: la capa Equipamiento está bloqueada.'); return }
     const issues = validateConventionalRack({ ...rackConfig, x: 0, y: 0 })
     if (issues.length) { setStatus(issues.map(issue => issue.message).join(' ')); return }
     const id = crypto.randomUUID()
