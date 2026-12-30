@@ -4,6 +4,7 @@ import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
 import { createProject, type AngularDimension, type DimensionChain, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
 import { getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
+import { screenToWorld } from '../geometry/transform'
 import { createSectionContours } from '../geometry/sectionProfiles'
 import { angularDimensionBounds, angularDimensionSweep, dimensionBounds, dimensionChainBounds, dimensionLength } from '../domain/dimensions'
 import { projectToDxf } from '../domain/dxfExport'
@@ -18,6 +19,8 @@ import NormativaPanel from './NormativaPanel'
 import QuickActionsToolbar from './QuickActionsToolbar'
 import StatusBar from './StatusBar'
 import { useKeyboardShortcuts, getDefaultShortcuts } from './useKeyboardShortcuts'
+import { useAutoSave, loadAutoSavedProject } from './useAutoSave'
+import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 
 const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector', dimension: 'Cota lineal', angularDimension: 'Cota angular', dimensionChain: 'Cadena de cotas' }
 const snap = (value: number) => Math.round(value / 100) * 100
@@ -30,7 +33,7 @@ function sectionPreviewPath(profile: RackPartSectionProfile): string {
 }
 
 export default function App() {
-  const [project, setProject] = useState<Project>(() => createProject('Almacén nuevo'))
+  const [project, setProject] = useState<Project>(() => loadAutoSavedProject() ?? createProject('Almacén nuevo'))
   const [history, setHistory] = useState(emptyProjectHistory)
   const [tool, setTool] = useState<Tool>('select')
   const [view, setView] = useState<View>('plan')
@@ -47,6 +50,9 @@ export default function App() {
   const [snapEnabled, setSnapEnabled] = useState(true)
   const fileRef = useRef<HTMLInputElement>(null)
   const moveTransactionRef = useRef<{ before: Project; moved: boolean } | null>(null)
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; entityId: string | null } | null>(null)
+  
+  useAutoSave(project, true)
 
   const selected = project.entities.find(entity => entity.id === selectedId) ?? null
   const selectedPart = selected?.type === 'rackSystem' ? selected.parts.find(part => part.id === selectedPartId) ?? null : null
@@ -412,6 +418,64 @@ export default function App() {
     patchSelected({ bounds: { ...selected.bounds, [key]: value } } as Partial<Entity>)
   }
 
+  function getContextMenuItems(entityId: string | null): ContextMenuItem[] {
+    const entity = entityId ? project.entities.find(e => e.id === entityId) : null
+    const items: ContextMenuItem[] = []
+    
+    if (entity) {
+      items.push(
+        { label: 'Duplicar', icon: '⧉', onClick: () => { setSelectedId(entity.id); duplicateSelection() } },
+        { label: 'Eliminar', icon: '🗑', onClick: () => { setSelectedId(entity.id); removeSelection() }, danger: true },
+        { separator: true, label: '', onClick: () => {} },
+      )
+      if (entity.type === 'rackSystem') {
+        items.push(
+          { label: 'Ver en 3D', icon: '3D', onClick: () => { setSelectedId(entity.id); setShow3D(true) } },
+          { label: 'Descargar informe', icon: '📄', onClick: () => import('../engineering/technicalReport').then(m => m.downloadTechnicalReport(entity, project)) },
+          { separator: true, label: '', onClick: () => {} },
+        )
+      }
+      items.push(
+        { label: 'Propiedades', icon: '⚙', onClick: () => setSelectedId(entity.id) },
+      )
+    } else {
+      items.push(
+        { label: 'Nuevo proyecto', icon: '📄', onClick: newProject },
+        { label: 'Abrir JSON', icon: '📂', onClick: () => fileRef.current?.click() },
+        { separator: true, label: '', onClick: () => {} },
+        { label: 'Exportar DXF', icon: 'DXF', onClick: exportDxf },
+        { label: 'Exportar proyecto', icon: 'JSON', onClick: exportProject },
+      )
+    }
+    
+    return items
+  }
+
+  function handleContextMenu(event: React.MouseEvent) {
+    event.preventDefault()
+    const target = event.target as HTMLElement
+    const canvas = target.closest('canvas')
+    if (!canvas) return
+    
+    // Find entity at click position
+    const rect = canvas.getBoundingClientRect()
+    const worldPoint = screenToWorld(
+      { x: event.clientX - rect.left, y: event.clientY - rect.top },
+      { origin, scale },
+      rect.height,
+    )
+    
+    // Simple hit test
+    const hitEntity = visibleEntities.find(entity => {
+      if (entity.type === 'wall') return false
+      if (!('bounds' in entity)) return false
+      const b = entity.bounds
+      return worldPoint.x >= b.x && worldPoint.x <= b.x + b.width && worldPoint.y >= b.y && worldPoint.y <= b.y + b.height
+    })
+    
+    setContextMenu({ x: event.clientX, y: event.clientY, entityId: hitEntity?.id ?? null })
+  }
+
   useKeyboardShortcuts(getDefaultShortcuts({
     undo,
     redo,
@@ -511,7 +575,7 @@ export default function App() {
         {workspaceMode === 'model' ? <div className="model-workspace">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <><Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/><StlExportPanel system={rack} setStatus={setStatus}/></> : <div className="empty-3d">Añade o selecciona un sistema para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas}/ >}
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <><Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/><StlExportPanel system={rack} setStatus={setStatus}/></> : <div className="empty-3d">Añade o selecciona un sistema para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas} onContextMenu={handleContextMenu}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
         </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
@@ -525,5 +589,13 @@ export default function App() {
       view={view}
       show3D={show3D}
     />
+    {contextMenu && (
+      <ContextMenu
+        x={contextMenu.x}
+        y={contextMenu.y}
+        items={getContextMenuItems(contextMenu.entityId)}
+        onClose={() => setContextMenu(null)}
+      />
+    )}
   </main>
 }

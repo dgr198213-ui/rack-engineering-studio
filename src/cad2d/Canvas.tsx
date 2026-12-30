@@ -9,6 +9,7 @@ type Props = {
   entities: Entity[]; layers: Layer[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
   selectedPartId: string | null; onSelectPart: (id: string | null) => void; profileFrameIndex: number
   selectedIds: string[]; onSelectMany: (ids: string[]) => void
+  onContextMenu?: (event: React.MouseEvent) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
   onPlace: (point: Point) => void; onCreateDimension: (start: Point, end: Point) => void; onCreateAngularDimension: (vertex: Point, start: Point, end: Point) => void; onCreateDimensionChain: (points: Point[]) => void; onSelect: (id: string | null) => void
   onMoveMany: (ids: string[], delta: Point) => void; onMoveStart: () => void; onMoveEnd: () => void
@@ -146,7 +147,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onCreateAngularDimension, onCreateDimensionChain, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom }: Props) {
+export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onCreateAngularDimension, onCreateDimensionChain, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom, onContextMenu }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
@@ -309,5 +310,5 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     pan.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
-  return <canvas ref={ref} className={`drawing-canvas ${tool === 'select' ? 'cursor-default' : ''}`} onContextMenu={event=>event.preventDefault()} onWheel={event=>{event.preventDefault();const b=event.currentTarget.getBoundingClientRect();onZoom(event.deltaY<0?1.12:1/1.12,{x:event.clientX-b.left,y:event.clientY-b.top})}} onDoubleClick={place} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Lienzo CAD; doble clic para insertar y arrastrar para mover elementos" />
+  return <canvas ref={ref} className={`drawing-canvas ${tool === 'select' ? 'cursor-default' : ''}`} onContextMenu={onContextMenu ?? (event=>event.preventDefault())} onWheel={event=>{event.preventDefault();const b=event.currentTarget.getBoundingClientRect();onZoom(event.deltaY<0?1.12:1/1.12,{x:event.clientX-b.left,y:event.clientY-b.top})}} onDoubleClick={place} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} aria-label="Lienzo CAD; doble clic para insertar y arrastrar para mover elementos" />
 }
