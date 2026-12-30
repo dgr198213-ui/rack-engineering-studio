@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RackSystem } from '../domain/model'
+import type { RackSystem, Project } from '../domain/model'
 import {
   getDefaultSpecification,
   validateSpecification,
@@ -21,16 +21,18 @@ import {
   DAMAGE_CODES,
   type DamageCode,
 } from '../engineering/damageAssessmentEN15635'
+import { downloadTechnicalReport } from '../engineering/technicalReport'
 
 type Props = {
   system: RackSystem
-  projectId: string
+  project: Project
   setStatus: (status: string) => void
 }
 
-type Tab = 'especificacion' | 'validacion' | 'analisis' | 'danos' | 'placa'
+type Tab = 'especificacion' | 'validacion' | 'analisis' | 'danos' | 'placa' | 'informe'
 
-export default function NormativaPanel({ system, projectId, setStatus }: Props) {
+export default function NormativaPanel({ system, project, setStatus }: Props) {
+  const projectId = project.id
   const [tab, setTab] = useState<Tab>('especificacion')
   const [lifecycleState, setLifecycleState] = useState<LifecycleState>('original')
   const [analysisResult, setAnalysisResult] = useState<any>(null)
@@ -95,6 +97,9 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
         </button>
         <button className={tab === 'placa' ? 'active' : ''} onClick={() => setTab('placa')}>
           Placa
+        </button>
+        <button className={tab === 'informe' ? 'active' : ''} onClick={() => setTab('informe')}>
+          Informe Técnico
         </button>
       </div>
 
@@ -249,6 +254,40 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
           <button className="btn muted" onClick={() => downloadContent(generateRatingPlateContentEN15635(ratingPlate), `${system.name}-placa.txt`)}>
             Descargar placa
           </button>
+        </div>
+      )}
+      {tab === 'informe' && (
+        <div className="tab-content">
+          <h4>Informe Técnico Integral</h4>
+          <p className="hint">
+            Genera un informe completo que integra todos los módulos normativa:
+            especificación, análisis estructural, validación, daños y placa.
+          </p>
+          <div className="report-sections-preview">
+            <h5>El informe incluye:</h5>
+            <ul>
+              <li>1. Información del proyecto</li>
+              <li>2. Especificación UNE-EN 15629</li>
+              <li>3. Análisis estructural EN 15512</li>
+              <li>4. Validación UNE 58014</li>
+              <li>5. Placa de características EN 15635</li>
+              <li>6. Requisitos de seguridad NTP 852</li>
+              <li>7. Límites biomecánicos ISO/TR 12295</li>
+              <li>8. Referencias de fabricantes</li>
+            </ul>
+          </div>
+          <button
+            className="btn"
+            onClick={() => {
+              downloadTechnicalReport(system, project)
+              setStatus('Informe técnico descargado')
+            }}
+          >
+            📄 Descargar Informe Técnico
+          </button>
+          <p className="hint" style={{ marginTop: '8px', fontSize: '11px' }}>
+            El informe incluye aviso legal: no constituye certificado ni aprobación normativa.
+          </p>
         </div>
       )}
     </section>
