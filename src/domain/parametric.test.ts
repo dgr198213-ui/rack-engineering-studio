@@ -43,7 +43,8 @@ describe('conventional rack parametric definition', () => {
     const partIds = new Set(rack.parts.map(part => part.id))
     expect(beams).toHaveLength(validInput.bayCount * validInput.levels * 2)
     expect(rack.parts.filter(part => part.kind === 'connector')).toHaveLength(beams.length * 2)
-    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)\n    expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)
+    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
+    expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)
     for (const beam of beams) {
       expect(beam.connections).toHaveLength(2)
       expect(beam.connections?.map(connection => connection.role)).toEqual(['beam-end-left', 'beam-end-right'])
