@@ -41,15 +41,15 @@ describe('conventional rack parametric definition', () => {
     const rack = createConventionalRack(validInput, 'rack-connections')
     const beams = rack.parts.filter(part => part.kind === 'beam')
     const partIds = new Set(rack.parts.map(part => part.id))
-    expect(beams).toHaveLength(validInput.bayCount * validInput.levels * 2)
+    expect(beams).toHaveLength(validInput.bayCount * validInput.levels * 2)\n    expect(rack.parts.filter(part => part.kind === 'connector')).toHaveLength(beams.length * 2)\n    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
     for (const beam of beams) {
       expect(beam.connections).toHaveLength(2)
-      expect(beam.connections?.map(connection => connection.role)).toEqual(['beam-end-left', 'beam-end-right'])
+      expect(beam.connections?.map(connection => connection.role)).toEqual(['beam-end-left', 'beam-end-right'])\n      expect(beam.connections?.every(connection => connection.family === 'generic-beam-connector' && rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'connector')).toBe(true)
       expect(beam.connections?.every(connection =>
-        connection.family === 'generic-beam-to-upright' &&
+        connection.family === 'generic-beam-connector' &&
         connection.manufacturerDetail === 'unspecified' &&
         partIds.has(connection.targetPartId) &&
-        rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'upright',
+        rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'connector',
       )).toBe(true)
     }
   })
@@ -69,7 +69,7 @@ describe('conventional rack parametric definition', () => {
     expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
     expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z !== part.axis.end.z)).toBe(true)
     expect(diagonals[0].axis?.start.z).toBeLessThan(diagonals[0].axis?.end.z ?? 0)
-    expect(diagonals[1].axis?.start.z).toBeGreaterThan(diagonals[1].axis?.end.z ?? 0)
+    expect(diagonals[1].axis?.start.z).toBeLessThan(diagonals[1].axis?.end.z ?? 0)\n    expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)
   })
 
 })
