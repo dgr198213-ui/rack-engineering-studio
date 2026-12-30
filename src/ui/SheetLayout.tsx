@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { Entity, RackSystem } from '../domain/model'
+import type { Dimension, Entity, RackSystem } from '../domain/model'
+import { dimensionBounds, dimensionLabel, dimensionOffsetPoints } from '../domain/dimensions'
 
 type View = 'plan' | 'elevation' | 'profile'
 type Props = { entities: Entity[]; projectName: string }
@@ -7,6 +8,7 @@ type Box = { x: number; y: number; width: number; height: number }
 const paper: Record<string,{w:number;h:number}> = { A1:{w:841,h:594}, A2:{w:594,h:420}, A3:{w:420,h:297}, A4:{w:297,h:210} }
 
 function entityBox(entity: Entity, view: View): Box | null {
+  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
   if (entity.type === 'wall') return view === 'plan' ? {x:Math.min(entity.start.x,entity.end.x),y:Math.min(entity.start.y,entity.end.y),width:Math.max(1,Math.abs(entity.end.x-entity.start.x)),height:Math.max(1,Math.abs(entity.end.y-entity.start.y))} : null
   if (entity.type === 'rackSystem') {
     if(view==='plan') return entity.bounds
@@ -28,6 +30,18 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
   const centerX=bounds.x+bounds.width/2, centerY=bounds.y+bounds.height/2
   const vbX=centerX-worldW/2, vbY=-(centerY+worldH/2)
   const rect=(x:number,y:number,w:number,h:number,key:string,fill='none')=><rect key={key} x={x} y={y} width={Math.max(1,w)} height={Math.max(1,h)} fill={fill} stroke="#263445" strokeWidth={Math.max(8,scaleDenominator*0.012)}/>
+  const dimension=(item:Dimension) => {
+    const offset=dimensionOffsetPoints(item)
+    const mid={x:(offset.start.x+offset.end.x)/2,y:(offset.start.y+offset.end.y)/2}
+    return <g key={item.id} stroke="#b45309" fill="none" strokeWidth={Math.max(8,scaleDenominator*0.012)}>
+      <line x1={item.start.x} y1={item.start.y} x2={offset.start.x} y2={offset.start.y}/>
+      <line x1={item.end.x} y1={item.end.y} x2={offset.end.x} y2={offset.end.y}/>
+      <line x1={offset.start.x} y1={offset.start.y} x2={offset.end.x} y2={offset.end.y}/>
+      <g transform={`translate(${mid.x} ${mid.y}) scale(1,-1)`} stroke="none" fill="#92400e">
+        <text textAnchor="middle" fontSize={Math.max(90,scaleDenominator*0.13)} y="-20">{dimensionLabel(item)}</text>
+      </g>
+    </g>
+  }
   const rack=(system:RackSystem) => {
     const x0=view==='profile'?system.bounds.y:system.bounds.x
       const frame=view==='plan'
@@ -53,6 +67,7 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
     <svg viewBox={`${vbX} ${vbY} ${worldW} ${worldH}`} role="img" aria-label={title} preserveAspectRatio="xMidYMid meet">
       <g transform="scale(1,-1)">
         {entities.map(entity=>{
+          if(entity.type==='dimension') return view==='plan' ? dimension(entity) : null
           if(entity.type==='rackSystem') return rack(entity)
           if(view!=='plan') return null
           if(entity.type==='wall') return <line key={entity.id} x1={entity.start.x} y1={entity.start.y} x2={entity.end.x} y2={entity.end.y} stroke="#263445" strokeWidth={Math.max(80,entity.thickness)}/>
