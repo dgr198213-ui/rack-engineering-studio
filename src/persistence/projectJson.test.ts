@@ -43,6 +43,25 @@ describe('RES project persistence', () => {
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
+  it('round-trips angular and chained dimensions', () => {
+    const project = createProject('Dimension types')
+    project.entities.push(
+      { id:'angle-1', name:'Ángulo', layerId:'annotations', type:'angularDimension', vertex:{x:0,y:0}, start:{x:1000,y:0}, end:{x:0,y:1000}, radiusMm:500 },
+      { id:'chain-1', name:'Cadena', layerId:'annotations', type:'dimensionChain', points:[{x:0,y:0},{x:1000,y:0},{x:1000,y:1500}], offsetMm:200 },
+    )
+    expect(parseProject(serializeProject(project))).toEqual(project)
+  })
+
+  it('rejects invalid angular dimensions and dimension chains', () => {
+    const project = createProject('Invalid dimension types')
+    project.entities.push(
+      { id:'angle-bad', name:'Ángulo', layerId:'annotations', type:'angularDimension', vertex:{x:0,y:0}, start:{x:1000,y:0}, end:{x:0,y:1000}, radiusMm:0 },
+    )
+    expect(() => parseProject(serializeProject(project))).toThrow('La cota angular contiene puntos, radio o texto no válidos.')
+    project.entities[0] = { id:'chain-bad', name:'Cadena', layerId:'annotations', type:'dimensionChain', points:[{x:0,y:0}], offsetMm:200 }
+    expect(() => parseProject(serializeProject(project))).toThrow('La cadena de cotas contiene puntos o desfase no válidos.')
+  })
+
   it('rejects dimensions with invalid geometry', () => {
     const project = createProject('Invalid dimension')
     project.entities.push({
