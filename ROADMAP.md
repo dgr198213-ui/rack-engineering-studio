@@ -35,7 +35,7 @@
 
 ## 0.6 — Motor 3D
 - [x] Evaluación documental preliminar de kernels en `docs/GEOMETRY_KERNEL_DECISION.md`.
-- [ ] Prueba técnica comparativa ejecutable de kernels geométricos.
+- [x] Prueba técnica aislada OCCT-WASM: booleanas, validez B-Rep, STEP round-trip y build Vite del Web Worker; ejecución en navegador y comparación de alternativas pendientes.
 - [x] Conversión inicial de piezas paramétricas a primitivas 3D neutras e independientes del renderizador.
 - [x] Extrusión alámbrica de secciones paramétricas genéricas a lo largo de ejes de miembros; selección y cotas de perfil en propiedades.
 - [x] Generación de mallas trianguladas cerradas desde perfiles C, L y tubo rectangular, con tapas y caras laterales.
