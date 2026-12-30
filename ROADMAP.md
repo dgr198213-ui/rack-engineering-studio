@@ -16,7 +16,7 @@
 ## 0.4 — Motor 2D
 - [x] Capas operativas: visibilidad, bloqueo, creación, renombrado y asignación de entidades; orden de capas pendiente.
 - [x] Selección múltiple, movimiento conjunto, duplicación y eliminación con protección de capas bloqueadas.
-- [ ] Deshacer/rehacer.
+- [x] Deshacer/rehacer con historial acotado, botones y atajos Ctrl/Cmd+Z, Ctrl/Cmd+Y y Ctrl/Cmd+Shift+Z.
 - [x] Cotas lineales/alineadas por dos puntos en planta, persistentes, editables y visibles en láminas.
 - [ ] Cotas angulares y cadenas de cotas.
 - [ ] Edición libre de viewports, escalas y cajetines.
