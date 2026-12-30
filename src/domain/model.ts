@@ -2,6 +2,7 @@ export type Point = { x: number; y: number }
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Base = { id: string; name: string; layerId: string }
 export type Wall = Base & { type: 'wall'; start: Point; end: Point; thickness: number }
+export type Dimension = Base & { type: 'dimension'; start: Point; end: Point; offsetMm: number; label?: string }
 export type Column = Base & { type: 'column'; bounds: Rect }
 export type Door = Base & { type: 'door'; bounds: Rect & { width: number; height: number }; opening: 'single' | 'double' | 'rolling' }
 export type Zone = Base & { type: 'zone'; bounds: Rect & { width: number; height: number }; purpose: string }
@@ -51,7 +52,7 @@ export type RackSystem = Base & {
   includeAnchors: boolean
   includeProtectors: boolean
 }
-export type Entity = Wall | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
+export type Entity = Wall | Dimension | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }
 export type Project = {
   schemaVersion: 1
@@ -76,6 +77,7 @@ export function createProject(name = 'Nuevo proyecto'): Project {
     layers: [
       { id: 'building', name: 'Edificio', visible: true, locked: false },
       { id: 'zones', name: 'Zonas', visible: true, locked: false },
+      { id: 'annotations', name: 'Cotas', visible: true, locked: false },
       { id: 'equipment', name: 'Equipamiento', visible: true, locked: false },
     ],
     entities: [],
