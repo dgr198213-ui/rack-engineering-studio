@@ -93,8 +93,10 @@ function applyPartOverrides(parts: RackPart[], overrides: readonly RackPartOverr
     if (!part.semanticKey) return part
     const patch = byKey.get(part.semanticKey)
     if (!patch) return part
-    const next = { ...part, ...patch }
-    if (patch.sectionProfile === null) delete next.sectionProfile
+    const { sectionProfile, ...otherPatch } = patch
+    const next: RackPart = { ...part, ...otherPatch }
+    if (sectionProfile === null) delete next.sectionProfile
+    else if (sectionProfile !== undefined) next.sectionProfile = sectionProfile
     return next
   })
 }
