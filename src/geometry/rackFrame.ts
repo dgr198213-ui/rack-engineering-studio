@@ -18,3 +18,18 @@ export function createFrameBracing(depthMm: number, heightMm: number, uprightWid
     end: { x: index % 2 === 0 ? far : near, y: (index + 1) * pitch },
   }))
 }
+
+/**
+ * Generates schematic longitudinal bracing in the horizontal plan plane.
+ * Each diagonal spans one bay and alternates across rack depth, creating
+ * a continuous zigzag along the rack row. x = rack length; y = rack depth.
+ */
+export function createHorizontalBracing(lengthMm: number, depthMm: number, panels: number): Segment[] {
+  if (![lengthMm, depthMm, panels].every(Number.isFinite) ||
+      lengthMm <= 0 || depthMm <= 0 || panels < 1 || !Number.isInteger(panels)) return []
+  const pitch = lengthMm / panels
+  return Array.from({ length: panels }, (_, index) => ({
+    start: { x: index * pitch, y: index % 2 === 0 ? 0 : depthMm },
+    end: { x: (index + 1) * pitch, y: index % 2 === 0 ? depthMm : 0 },
+  }))
+}
