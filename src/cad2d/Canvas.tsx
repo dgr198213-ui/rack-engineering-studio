@@ -176,7 +176,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [entities, scale, origin, selectedId, selectedPartId, view, profileFrameIndex])
+  }, [entities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -189,10 +189,15 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
     if (tool !== 'select') return
     const point = worldPoint(event)
-    const part=hitRackPart(entities,point,Math.max(80,8/scale),view,profileFrameIndex)
-    if(part){onSelect(part.system.id);onSelectPart(part.partId);drag.current=null;return}
-    onSelectPart(null)
+    const part = hitRackPart(entities, point, Math.max(80, 8 / scale), view, profileFrameIndex)
     const found = hitTest(entities, point, 120 / scale, view)
+    if (event.ctrlKey || event.metaKey) {
+      const targetId = part?.system.id ?? found?.id
+      if (targetId) onSelectMany(selectedIds.includes(targetId) ? selectedIds.filter(id => id !== targetId) : [...selectedIds, targetId])
+      return
+    }
+    if (part) { onSelect(part.system.id); onSelectPart(part.partId); drag.current = null; return }
+    onSelectPart(null)
     onSelect(found?.id ?? null)
     if (found && view === 'plan') { drag.current = { id: found.id, last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
   }
