@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:occt-poc": "vite build --config experiments/occt-wasm-poc/vite.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
     "test": "vitest run"
