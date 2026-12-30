@@ -27,6 +27,24 @@ describe('RES project persistence', () => {
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
+  it('round-trips persistent 2D dimensions', () => {
+    const project = createProject('Dimensioned layout')
+    project.entities.push({
+      id: 'dimension-1', name: 'Cota 3000', layerId: 'annotations', type: 'dimension',
+      start: { x: 0, y: 0 }, end: { x: 3000, y: 0 }, offsetMm: 250,
+    })
+    expect(parseProject(serializeProject(project))).toEqual(project)
+  })
+
+  it('rejects dimensions with invalid geometry', () => {
+    const project = createProject('Invalid dimension')
+    project.entities.push({
+      id: 'dimension-1', name: 'Cota', layerId: 'annotations', type: 'dimension',
+      start: { x: 0, y: 0 }, end: { x: Number.NaN, y: 0 }, offsetMm: 200,
+    })
+    expect(() => parseProject(serializeProject(project))).toThrow('La cota contiene puntos, desfase o texto no válidos.')
+  })
+
   it('rejects layer records without valid visibility and lock flags', () => {
     const project = createProject('Invalid layer')
     const raw = serializeProject(project).replace('"visible": true', '"visible": "yes"')
