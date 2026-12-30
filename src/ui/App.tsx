@@ -37,6 +37,29 @@ export default function App() {
     setStatus('Cambios sin exportar')
   }
 
+
+  function fitView(target: View = view) {
+    const canvas = document.querySelector('.drawing-canvas') as HTMLCanvasElement | null
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const boxes = project.entities.flatMap(entity => {
+      if (entity.type === 'wall') return target === 'plan' ? [{ x: Math.min(entity.start.x, entity.end.x), y: Math.min(entity.start.y, entity.end.y), width: Math.abs(entity.end.x - entity.start.x), height: Math.abs(entity.end.y - entity.start.y) }] : []
+      if (entity.type === 'rackSystem') {
+        if (target === 'plan') return [entity.bounds]
+        if (target === 'elevation') return [{ x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }]
+        return [{ x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }]
+      }
+      return target === 'plan' ? [entity.bounds] : []
+    })
+    if (!boxes.length) { setScale(0.055); setOrigin({ x: -1000, y: -1000 }); return }
+    const minX = Math.min(...boxes.map(box => box.x)), minY = Math.min(...boxes.map(box => box.y))
+    const maxX = Math.max(...boxes.map(box => box.x + box.width)), maxY = Math.max(...boxes.map(box => box.y + box.height))
+    const padding = 70
+    const next = Math.max(0.005, Math.min(0.5, Math.min((rect.width - padding * 2) / Math.max(1, maxX - minX), (rect.height - padding * 2) / Math.max(1, maxY - minY))))
+    setScale(next)
+    setOrigin({ x: minX - padding / next, y: minY - padding / next })
+  }
+
   function addRackSystem() {
     const issues = validateConventionalRack({ ...rackConfig, x: 0, y: 0 })
     if (issues.length) { setStatus(issues.map(issue => issue.message).join(' ')); return }
@@ -189,7 +212,7 @@ export default function App() {
         <button className="btn" onClick={addRackSystem}>＋ Añadir sistema completo</button>
         <p className="hint">El conjunto se inserta en el origen. Planta, alzado y perfil se generan desde un mismo modelo.</p>
         <h3>Herramientas</h3>
-        {(Object.keys(toolNames) as Tool[]).map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}
+        {([['Navegación', ['select']], ['Edificio', ['column','wall','door','zone']], ['Estantería', ['rackBay','rackFrame']], ['Componentes', ['rackBeam','rackDiagonal','rackHorizontal','rackBasePlate','rackAnchor','rackProtector']]] as const).map(([group, keys]) => <details className="tool-group" key={group} open={group === 'Navegación' || group === 'Estantería'}><summary>{group}</summary><div className="tool-group-items">{keys.map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}</div></details>)}
         <p className="hint">Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano. Las posiciones se ajustan a una retícula de 100 mm.</p>
         <label className="check"><input type="checkbox" checked={snapEnabled} onChange={event => setSnapEnabled(event.target.checked)}/> Ajustar a retícula (100 mm)</label>
         <h3>Vista</h3>
@@ -215,8 +238,8 @@ export default function App() {
       <section className="drawing">
         <div className="workspace-mode-tabs"><button className={workspaceMode === 'model' ? 'active' : ''} onClick={() => setWorkspaceMode('model')}>Modelo</button><button className={workspaceMode === 'layout' ? 'active' : ''} onClick={() => setWorkspaceMode('layout')}>Presentación / Lámina</button></div>
         {workspaceMode === 'model' ? <div className="model-workspace">
-        <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select') }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
-        <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>{const boxes=project.entities.filter(e=>e.type!=="wall").map(e=>e.bounds);if(boxes.length){const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y)),maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));const el=document.querySelector(".drawing-canvas") as HTMLCanvasElement|null;if(el){const r=el.getBoundingClientRect();const z=Math.max(.005,Math.min(.5,Math.min((r.width-100)/(maxX-minX||1),(r.height-100)/(maxY-minY||1))));setScale(z);setOrigin({x:minX-50/z,y:minY-50/z})}}}}>Encuadrar</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button><span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
+        <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
+        <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button><span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
         {show3D ? (() => { const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onPan={panCanvas} onZoom={zoomCanvas}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
