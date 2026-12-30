@@ -52,7 +52,7 @@ export function angularDimensionBounds(dimension: AngularDimension): Rect {
 }
 
 export function dimensionChainSegments(chain: DimensionChain): Dimension[] {
-  return chain.points.slice(0, -1).map((start, index) => ({
+  return chain.points.slice(0, -1).map((start, index): Dimension => ({
     id: `${chain.id}-segment-${index + 1}`,
     name: `${chain.name} ${index + 1}`,
     layerId: chain.layerId,
