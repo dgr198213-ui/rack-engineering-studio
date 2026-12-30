@@ -30,7 +30,11 @@ export function buildRackAssembly3D(system: RackSystem): RackAssembly3D {
       const target = partById.get(connection.targetPartId)
       if (!target) throw new Error('Part ' + part.id + ' references missing connection target: ' + connection.targetPartId)
       if (target.id === part.id) throw new Error('Part ' + part.id + ' cannot connect to itself')
-      if (connection.role === 'beam-end-left' || connection.role === 'beam-end-right') { if (part.kind !== 'beam' || target.kind !== 'connector') throw new Error('Beam end connection from ' + part.id + ' must target a connector') }\n      if (connection.role === 'connector-to-beam' && (part.kind !== 'connector' || target.kind !== 'beam')) throw new Error('Connector from ' + part.id + ' must target a beam')\n      if (connection.role === 'connector-to-upright' && (part.kind !== 'connector' || target.kind !== 'upright')) throw new Error('Connector from ' + part.id + ' must target an upright')\n      if (connection.role === 'locking-pin-to-connector' && (part.kind !== 'lockingPin' || target.kind !== 'connector')) throw new Error('Locking pin from ' + part.id + ' must target a connector')\n      if (connection.family === 'generic-beam-to-upright' && target.kind !== 'upright') throw new Error('Legacy beam connection from ' + part.id + ' must target an upright')
+      if (connection.role === 'beam-end-left' || connection.role === 'beam-end-right') { if (part.kind !== 'beam' || target.kind !== 'connector') throw new Error('Beam end connection from ' + part.id + ' must target a connector') }
+      if (connection.role === 'connector-to-beam' && (part.kind !== 'connector' || target.kind !== 'beam')) throw new Error('Connector from ' + part.id + ' must target a beam')
+      if (connection.role === 'connector-to-upright' && (part.kind !== 'connector' || target.kind !== 'upright')) throw new Error('Connector from ' + part.id + ' must target an upright')
+      if (connection.role === 'locking-pin-to-connector' && (part.kind !== 'lockingPin' || target.kind !== 'connector')) throw new Error('Locking pin from ' + part.id + ' must target a connector')
+      if (connection.family === 'generic-beam-to-upright' && target.kind !== 'upright') throw new Error('Legacy beam connection from ' + part.id + ' must target an upright')
       connectionCount += 1
     }
   }
