@@ -81,6 +81,11 @@ export function parseProject(raw: string): Project {
   }
   // Rebuild generated rack members on import so legacy projects gain the current bracing,
   // section previews and connector assemblies while retaining explicit overrides/suppressions.
-  project.entities = project.entities.map(entity => entity.type === 'rackSystem' ? regenerateRackSystem(entity) : entity)
+  project.entities = project.entities.map(entity => {
+    if (entity.type !== 'rackSystem') return entity
+    const hasConnectors = entity.parts.some(part => part.kind === 'connector')
+    const missingSection = entity.parts.some(part => ['upright', 'beam', 'diagonal', 'horizontal'].includes(part.kind) && !part.sectionProfile)
+    return !hasConnectors || missingSection ? regenerateRackSystem(entity) : entity
+  })
   return project as Project
 }
