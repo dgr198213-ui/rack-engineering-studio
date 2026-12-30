@@ -82,7 +82,7 @@ export default function App() {
   }
 
   function createDimension(start: Point, end: Point) {
-    if (isLayerLocked('annotations')) { setStatus('La capa Cotas está bloqueada.'); return }
+    if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta. Actívala y desbloquéala para crear cotas.'); return }
     const first = snapEnabled ? { x: snap(start.x), y: snap(start.y) } : start
     const second = snapEnabled ? { x: snap(end.x), y: snap(end.y) } : end
     const length = dimensionLength({ id: 'preview', name: 'Cota', layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 })
