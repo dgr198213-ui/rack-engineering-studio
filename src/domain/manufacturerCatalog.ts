@@ -26,6 +26,8 @@ export type ManufacturerComponent = {
   }
   massKgPerM?: number
   sectionProperties: SectionProperties
+  /** Original spreadsheet cells, retained without unit or engineering interpretation. */
+  sourceValues?: Record<string, string | number | boolean | null>
   sourceDocument: string
   sourceRevision: string
   sourcePage: string
@@ -52,6 +54,7 @@ export function validateManufacturerComponent(value: unknown): value is Manufact
   if (!item.dimensionsMm || typeof item.dimensionsMm !== 'object') return false
   if (!Object.values(item.dimensionsMm).every(positiveOptional) || !positiveOptional(item.massKgPerM)) return false
   if (!item.sectionProperties || typeof item.sectionProperties !== 'object' || !Object.values(item.sectionProperties).every(positiveOptional)) return false
+  if (item.sourceValues !== undefined && (!item.sourceValues || typeof item.sourceValues !== 'object' || !Object.values(item.sourceValues).every(value => value === null || ['string', 'number', 'boolean'].includes(typeof value)))) return false
   if (!['inferred', 'extracted', 'verified'].includes(item.validationStatus ?? '')) return false
   if (typeof item.sourceDocument !== 'string' || typeof item.sourceRevision !== 'string' || typeof item.sourcePage !== 'string') return false
   if (typeof item.notes !== 'string') return false
