@@ -84,7 +84,7 @@ describe('rack parametric overrides', () => {
 
   it('generates vertical frame zigzag bracing and retains real beam members', () => {
     const rack = createConventionalRack(input, 'rack-plan-bracing')
-    const diagonals = rack.parts.filter(part => part.kind === 'diagonal')
+    const diagonals = rack.parts.filter(part => part.kind === 'diagonal' && part.name.startsWith('Diagonal bastidor'))
     const beams = rack.parts.filter(part => part.kind === 'beam')
     expect(diagonals).toHaveLength((input.bayCount + 1) * input.bracePanels)
     expect(beams).toHaveLength(input.bayCount * input.levels * 2)
@@ -95,6 +95,16 @@ describe('rack parametric overrides', () => {
     expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z < part.axis.end.z)).toBe(true)
     expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)
     expect(diagonals[0].axis?.end.z).toBe(diagonals[1].axis?.start.z)
+  })
+
+  it('generates a separate horizontal zigzag in plan across each bay', () => {
+    const rack = createConventionalRack(input, 'rack-longitudinal-bracing')
+    const diagonals = rack.parts.filter(part => part.kind === 'diagonal' && part.name.startsWith('Diagonal horizontal planta'))
+    expect(diagonals).toHaveLength(input.bayCount)
+    expect(diagonals.every(part => part.axis && part.axis.start.z === part.axis.end.z)).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.x !== part.axis.end.x && part.axis.start.y !== part.axis.end.y)).toBe(true)
+    expect(diagonals[0].axis?.end.x).toBe(diagonals[1].axis?.start.x)
+    expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)
   })
 
   it('creates upper and lower horizontal ties for every frame', () => {
