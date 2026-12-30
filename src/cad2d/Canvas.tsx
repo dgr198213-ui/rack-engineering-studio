@@ -1,19 +1,28 @@
-import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
-import type { Entity, Layer, Point, RackSystem, Rect } from '../domain/model'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import type { Dimension, Entity, Layer, Point, RackSystem, Rect } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
 
-export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector'
+export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector' | 'dimension'
 export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
   entities: Entity[]; layers: Layer[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
   selectedPartId: string | null; onSelectPart: (id: string | null) => void; profileFrameIndex: number
   selectedIds: string[]; onSelectMany: (ids: string[]) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
-  onPlace: (point: Point) => void; onSelect: (id: string | null) => void
+  onPlace: (point: Point) => void; onCreateDimension: (start: Point, end: Point) => void; onSelect: (id: string | null) => void
   onMoveMany: (ids: string[], delta: Point) => void
 }
 
+function dimensionBounds(dimension: Dimension): Rect {
+  const dx = dimension.end.x - dimension.start.x, dy = dimension.end.y - dimension.start.y
+  const length = Math.hypot(dx, dy) || 1
+  const ox = -dy / length * dimension.offsetMm, oy = dx / length * dimension.offsetMm
+  const a = { x: dimension.start.x + ox, y: dimension.start.y + oy }
+  const b = { x: dimension.end.x + ox, y: dimension.end.y + oy }
+  return { x: Math.min(dimension.start.x, dimension.end.x, a.x, b.x), y: Math.min(dimension.start.y, dimension.end.y, a.y, b.y), width: Math.max(1, Math.max(dimension.start.x, dimension.end.x, a.x, b.x) - Math.min(dimension.start.x, dimension.end.x, a.x, b.x)), height: Math.max(1, Math.max(dimension.start.y, dimension.end.y, a.y, b.y) - Math.min(dimension.start.y, dimension.end.y, a.y, b.y)) }
+}
 function projectedBounds(entity: Entity, view: View): Rect | null {
+  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
   if (entity.type !== 'rackSystem') return view === 'plan' && entity.type !== 'wall' ? entity.bounds : null
   if (view === 'plan') return entity.bounds
   if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
@@ -48,6 +57,42 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
  }
  ctx.restore()
 }
+function drawDimension(ctx: CanvasRenderingContext2D, dimension: Dimension, point: (p: Point) => Point, selected: boolean) {
+  const dx = dimension.end.x - dimension.start.x, dy = dimension.end.y - dimension.start.y
+  const length = Math.hypot(dx, dy)
+  if (length < 0.001) return
+  const nx = -dy / length, ny = dx / length
+  const offset = dimension.offsetMm
+  const a = point(dimension.start), b = point(dimension.end)
+  const da = point({ x: dimension.start.x + nx * offset, y: dimension.start.y + ny * offset })
+  const db = point({ x: dimension.end.x + nx * offset, y: dimension.end.y + ny * offset })
+  ctx.save()
+  ctx.strokeStyle = selected ? '#0d9488' : '#b45309'
+  ctx.fillStyle = selected ? '#0d9488' : '#92400e'
+  ctx.lineWidth = 1.3
+  ctx.setLineDash([])
+  const line = (p: Point, q: Point) => { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke() }
+  line(a, da); line(b, db); line(da, db)
+  const arrow = (tip: Point, toward: Point) => {
+    const vx = toward.x - tip.x, vy = toward.y - tip.y, size = 7
+    const n = Math.hypot(vx, vy) || 1, ux = vx / n, uy = vy / n
+    const px = -uy, py = ux
+    line(tip, { x: tip.x + ux * size + px * size * .45, y: tip.y + uy * size + py * size * .45 })
+    line(tip, { x: tip.x + ux * size - px * size * .45, y: tip.y + uy * size - py * size * .45 })
+  }
+  arrow(da, db); arrow(db, da)
+  const label = dimension.label?.trim() || `${Math.round(length).toLocaleString('es-ES')} mm`
+  ctx.font = '11px sans-serif'
+  const mid = { x: (da.x + db.x) / 2, y: (da.y + db.y) / 2 }
+  const width = ctx.measureText(label).width
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(mid.x - width / 2 - 3, mid.y - 15, width + 6, 14)
+  ctx.fillStyle = selected ? '#0d9488' : '#92400e'
+  ctx.textAlign = 'center'
+  ctx.fillText(label, mid.x, mid.y - 4)
+  ctx.restore()
+}
+
 function distanceToSegment(p:Point,a:Point,b:Point) {
  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy
  const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0
@@ -85,12 +130,15 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onSelect, onSelectPart, onMoveMany, onPan, onZoom }: Props) {
+export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onSelect, onSelectPart, onMoveMany, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
+  const [dimensionStart, setDimensionStart] = useState<Point | null>(null)
   const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false)
   const isLayerLocked = (entity: Entity) => layers.find(layer => layer.id === entity.layerId)?.locked === true
+
+  useEffect(() => { setDimensionStart(null) }, [tool, view])
 
   useEffect(() => {
     const canvas = ref.current
@@ -116,6 +164,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of visibleEntities) {
         const selected = entity.id === selectedId || selectedIds.includes(entity.id)
+        if (entity.type === 'dimension') { if (view === 'plan') drawDimension(ctx, entity, point, selected); continue }
         if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId,profileFrameIndex);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
@@ -172,23 +221,31 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
           ctx.fillStyle = '#334155'; ctx.font = '10px sans-serif'; ctx.fillText(entity.name, topLeft.x + 3, topLeft.y + height + 12)
         }
       }
+      if (dimensionStart) { const marker = point(dimensionStart); ctx.strokeStyle = '#b45309'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(marker.x, marker.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
       const zero = point({ x: 0, y: 0 }); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(zero.x - 8, zero.y); ctx.lineTo(zero.x + 8, zero.y); ctx.moveTo(zero.x, zero.y - 8); ctx.lineTo(zero.x, zero.y + 8); ctx.stroke()
     }
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex])
+  }, [visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex, dimensionStart])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
     return screenToWorld({ x: event.clientX - bounds.left, y: event.clientY - bounds.top }, { origin, scale }, bounds.height)
   }
   function place(event: MouseEvent<HTMLCanvasElement>) {
-    if (tool !== 'select' && view === 'plan') onPlace(worldPoint(event))
+    if (tool !== 'select' && tool !== 'dimension' && view === 'plan') onPlace(worldPoint(event))
   }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
+    if (tool === 'dimension' && view === 'plan') {
+      if (layers.find(layer => layer.id === 'annotations')?.locked) return
+      const point = worldPoint(event)
+      if (!dimensionStart) setDimensionStart(point)
+      else { onCreateDimension(dimensionStart, point); setDimensionStart(null) }
+      return
+    }
     if (tool !== 'select') return
     const point = worldPoint(event)
     const part = hitRackPart(visibleEntities, point, Math.max(80, 8 / scale), view, profileFrameIndex)
