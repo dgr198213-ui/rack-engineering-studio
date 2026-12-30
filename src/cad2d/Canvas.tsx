@@ -152,7 +152,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
   const [dimensionStart, setDimensionStart] = useState<Point | null>(null)
   const [angularPoints, setAngularPoints] = useState<Point[]>([])
   const [chainPoints, setChainPoints] = useState<Point[]>([])
-  const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false)
+  const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => layers.findIndex(layer => layer.id === a.layerId) - layers.findIndex(layer => layer.id === b.layerId))
   const isLayerLocked = (entity: Entity) => layers.find(layer => layer.id === entity.layerId)?.locked === true
 
   useEffect(() => { setDimensionStart(null); setAngularPoints([]); setChainPoints([]) }, [tool, view])
