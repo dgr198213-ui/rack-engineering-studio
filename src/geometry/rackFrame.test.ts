@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createFrameBracing } from './rackFrame'
+import { createFrameBracing, createHorizontalBracing } from './rackFrame'
 
 describe('rack frame geometry', () => {
   it('creates a continuous depth-spanning zigzag that advances up the frame', () => {
@@ -27,4 +27,19 @@ describe('rack frame geometry', () => {
       }
     }
   })
+  it('creates a continuous horizontal-plan zigzag along the rack row', () => {
+    const braces = createHorizontalBracing(8100, 1100, 3)
+    expect(braces).toHaveLength(3)
+    expect(braces[0].start).toEqual({ x: 0, y: 0 })
+    expect(braces[0].end).toEqual({ x: 2700, y: 1100 })
+    expect(braces[1].start).toEqual(braces[0].end)
+    expect(braces[1].end).toEqual({ x: 5400, y: 0 })
+    expect(braces[2].start).toEqual(braces[1].end)
+  })
+  it('rejects invalid horizontal-plan bracing dimensions', () => {
+    expect(createHorizontalBracing(0, 1100, 3)).toEqual([])
+    expect(createHorizontalBracing(8100, 1100, 0)).toEqual([])
+    expect(createHorizontalBracing(8100, 1100, 2.5)).toEqual([])
+  })
 })
+
