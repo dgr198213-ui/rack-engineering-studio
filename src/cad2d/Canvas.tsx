@@ -118,7 +118,7 @@ function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,pr
   if(entity.type!=='rackSystem') continue
   for(const part of [...entity.parts].reverse()) {
    let x=0,y=0,w=0,h=0
-   if(view==='plan'){x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth}
+   if(view==='plan'){if(part.kind==='diagonal'||part.kind==='horizontal')continue;x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth}
    else if(view==='elevation'){
     if(!['upright','beam','pallet','protector'].includes(part.kind)) continue
     x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
