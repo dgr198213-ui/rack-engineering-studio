@@ -20,7 +20,8 @@
 - [x] Cotas lineales/alineadas por dos puntos en planta, persistentes, editables y visibles en láminas.
 - [x] Cotas angulares con arco y cadenas de cotas por puntos consecutivos, editables y persistentes.
 - [ ] Edición libre de viewports, escalas y cajetines.
-- [x] Exportación DXF 2000 (AC1015), geometría 2D en milímetros, capas visibles, cotas lineales, angulares y cadenas.\n- [ ] Exportación PDF directa y opciones avanzadas de intercambio DXF (bloques, estilos de cota y referencias externas).
+- [x] Exportación DXF 2000 (AC1015), geometría 2D en milímetros, capas visibles, cotas lineales, angulares y cadenas.
+- [ ] Exportación PDF directa y opciones avanzadas de intercambio DXF (bloques, estilos de cota y referencias externas).
 - [ ] Distribución de filas, pasillos y zonas con reglas configurables.
 
 ## 0.5 — Motor paramétrico
