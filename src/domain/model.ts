@@ -37,7 +37,7 @@ export type RackPartOverride = {
 }
 export type RackSystem = Base & {
   type: 'rackSystem'
-  typology?: 'conventional' | 'cantilever'
+  typology?: 'conventional' | 'cantilever' | 'drive-in' | 'push-back' | 'pallet-live' | 'mezzanine'
   parts: RackPart[]
   partOverrides?: RackPartOverride[]
   suppressedPartKeys?: string[]
