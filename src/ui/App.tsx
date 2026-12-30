@@ -83,10 +83,12 @@ export default function App() {
 
   function createDimension(start: Point, end: Point) {
     if (isLayerLocked('annotations')) { setStatus('La capa Cotas está bloqueada.'); return }
-    const length = dimensionLength({ id: 'preview', name: 'Cota', layerId: 'annotations', type: 'dimension', start, end, offsetMm: 300 })
+    const first = snapEnabled ? { x: snap(start.x), y: snap(start.y) } : start
+    const second = snapEnabled ? { x: snap(end.x), y: snap(end.y) } : end
+    const length = dimensionLength({ id: 'preview', name: 'Cota', layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 })
     if (length < 1) { setStatus('La cota necesita dos puntos distintos.'); return }
     const id = crypto.randomUUID()
-    const dimension: Entity = { id, name: `Cota ${Math.round(length)} mm`, layerId: 'annotations', type: 'dimension', start, end, offsetMm: 300 }
+    const dimension: Entity = { id, name: `Cota ${Math.round(length)} mm`, layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 }
     update(current => ({ ...current, entities: [...current.entities, dimension] }))
     setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null)
     setStatus(`Cota creada: ${Math.round(length).toLocaleString('es-ES')} mm`)
