@@ -5,7 +5,7 @@ import { buildRackAssembly3D } from '../geometry/assembly3D'
 type Props = { system: RackSystem; selectedPartId: string | null; onSelectPart: (id: string | null) => void }
 type Projected = { x: number; y: number; depth: number }
 const colors: Record<string, string> = {
-  upright: '#475569', beam: '#2563eb', diagonal: '#64748b', horizontal: '#94a3b8',
+  upright: '#475569', beam: '#1d4ed8', diagonal: '#64748b', horizontal: '#94a3b8',
   basePlate: '#78716c', anchor: '#d97706', protector: '#f59e0b', pallet: '#cbd5e1',
 }
 const edges: [number, number][] = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
@@ -60,7 +60,7 @@ export default function Rack3DView({ system, selectedPartId, onSelectPart }: Pro
     <svg className="rack-3d-svg" viewBox="0 0 900 570" role="img" aria-label="Vista tridimensional isométrica del sistema de estantería" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
       <defs><pattern id="rack-grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M 25 0 L 0 0 0 25" fill="none" stroke="#e2e8f0" strokeWidth="1"/></pattern></defs>
       <rect width="900" height="570" fill="url(#rack-grid)"/>
-      {points.map(part => {
+      {points.slice().sort((a,b) => Number(a.kind === 'beam') - Number(b.kind === 'beam')).map(part => {
         const picked = part.partId === selectedPartId
         const fill = colors[part.kind] ?? '#64748b'
         return <g key={part.partId} onClick={()=>onSelectPart(part.partId)} style={{cursor:'pointer'}}>
