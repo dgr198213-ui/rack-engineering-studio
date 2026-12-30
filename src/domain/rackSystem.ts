@@ -59,7 +59,7 @@ function makeParts(input: RackInput): RackPart[] {
     for (let level = 0; level < levels; level++) {
       const z = (level + 1) * heightMm / (levels + 1)
       for (const side of ['front', 'rear'] as const) {
-        add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? frontY - 20 : -beamDepth + 20, z, width, beamDepth, beamHeight, beamSection)
+        add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? frontY + (post - beamDepth) / 2 : (post - beamDepth) / 2, z, width, beamDepth, beamHeight, beamSection)
       }
       const slot = width / palletsPerLevel, pw = Math.min(palletWidthMm, slot * .88), pd = Math.min(palletDepthMm, depthMm * .82)
       for (let pallet = 0; pallet < palletsPerLevel; pallet++) {
@@ -79,7 +79,7 @@ function makeParts(input: RackInput): RackPart[] {
     for (const [end, frameNumber, upright] of [['left', bay, left], ['right', bay + 1, right]] as const) {
       const connectorKey = `bay:${bay}:level:${level}:beam:${side}:connector:${end}`
       const connectorX = end === 'left' ? beam.x - 10 : beam.x + beam.width - 2
-      const connectorY = beam.y + (beam.depth - 70) / 2
+      const connectorY = upright.y + (post - 70) / 2
       const connectorZ = beam.z + beam.height / 2 - 70
       add(connectorKey, 'connector', `Conector bastidor ${frameNumber} vano ${bay} nivel ${level} ${side}`, connectorX, connectorY, connectorZ, 12, 70, 140)
       const connector = parts[parts.length - 1]
