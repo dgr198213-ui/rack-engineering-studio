@@ -63,7 +63,15 @@ describe('rack parametric overrides', () => {
     expect(regenerated.parts.some(part => part.semanticKey === key)).toBe(false)
   })
 
-  it('regenerates a rack without shifting its stored origin', () => {\n    const rack = createConventionalRack(input, 'rack-origin')\n    const regenerated = regenerateRackSystem(rack)\n    expect(regenerated.bounds.x).toBe(rack.bounds.x)\n    expect(regenerated.bounds.y).toBe(rack.bounds.y)\n    expect(regenerated.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x).toBe(rack.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x)\n  })\n\n  it('migrates legacy manual edits when the generated part name still matches', () =>
+  it('regenerates a rack without shifting its stored origin', () => {
+    const rack = createConventionalRack(input, 'rack-origin')
+    const regenerated = regenerateRackSystem(rack)
+    expect(regenerated.bounds.x).toBe(rack.bounds.x)
+    expect(regenerated.bounds.y).toBe(rack.bounds.y)
+    expect(regenerated.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x).toBe(rack.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x)
+  })
+
+  it('migrates legacy manual edits when the generated part name still matches', () =>
     const rack = createConventionalRack(input, 'rack-1')
     const original = rack.parts.find(part => part.semanticKey === 'bay:1:level:1:beam:front')!
     const legacy = { ...rack, parts: rack.parts.map(part => part.id === original.id ? { ...part, semanticKey: undefined, x: part.x + 125, width: part.width - 50 } : { ...part, semanticKey: undefined }) }
@@ -80,7 +88,10 @@ describe('rack parametric overrides', () => {
     const beams = rack.parts.filter(part => part.kind === 'beam')
     expect(diagonals).toHaveLength((input.bayCount + 1) * input.bracePanels)
     expect(beams).toHaveLength(input.bayCount * input.levels * 2)
-    expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)\n    expect(diagonals.every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)\n    expect(rack.parts.filter(part => part.kind === 'upright').every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)\n    expect(rack.parts.filter(part => part.kind === 'beam').every(part => part.sectionProfile?.shape === 'rectangular-hollow')).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
+    expect(diagonals.every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)
+    expect(rack.parts.filter(part => part.kind === 'upright').every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)
+    expect(rack.parts.filter(part => part.kind === 'beam').every(part => part.sectionProfile?.shape === 'rectangular-hollow')).toBe(true)
     expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z < part.axis.end.z)).toBe(true)
     expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)
     expect(diagonals[0].axis?.end.z).toBe(diagonals[1].axis?.start.z)
