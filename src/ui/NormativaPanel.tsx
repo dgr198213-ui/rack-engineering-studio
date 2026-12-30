@@ -14,6 +14,11 @@ import {
 } from '../engineering/validationUNE58014'
 import { analyzeStructuralModelEN15512 } from '../engineering/structuralAnalysisEN15512'
 import { buildStructuralModelFromRack } from '../engineering/structuralModel'
+import {
+  assessDamage,
+  generateRatingPlate,
+  generateRatingPlateContent,
+} from '../engineering/damageAssessmentEN15635'
 
 type Props = {
   system: RackSystem
@@ -21,16 +26,22 @@ type Props = {
   setStatus: (status: string) => void
 }
 
-type Tab = 'especificacion' | 'validacion' | 'analisis'
+type Tab = 'especificacion' | 'validacion' | 'analisis' | 'danos' | 'placa'
 
 export default function NormativaPanel({ system, projectId, setStatus }: Props) {
   const [tab, setTab] = useState<Tab>('especificacion')
   const [lifecycleState, setLifecycleState] = useState<LifecycleState>('original')
   const [analysisResult, setAnalysisResult] = useState<any>(null)
+  const [damageMeasurement, setDamageMeasurement] = useState(5)
+  const [selectedPartForDamage, setSelectedPartForDamage] = useState(system.parts[0]?.id ?? '')
   
   const spec = getDefaultSpecification(system)
   const specValidation = validateSpecification(spec)
   const requiredValidations = getRequiredValidations(lifecycleState)
+  const ratingPlate = generateRatingPlate(system)
+  
+  const selectedPart = system.parts.find(p => p.id === selectedPartForDamage) ?? system.parts[0]
+  const damageAssessment = selectedPart ? assessDamage(selectedPart, damageMeasurement, 'deformacion') : null
   
   // Mock validation records for demonstration
   const mockRecords: ValidationRecord[] = []
@@ -45,19 +56,7 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
     setStatus(`Análisis EN 15512 completado: ${result.checks.length} verificaciones`)
   }
 
-  function downloadReport() {
-    let content = ''
-    let filename = ''
-    if (tab === 'especificacion') {
-      content = generateSpecificationReport(spec, system)
-      filename = `${system.name}-especificacion.txt`
-    } else if (tab === 'validacion') {
-      content = generateCertificateContent(
-        { id: 'temp', systemId: system.id, validationType: 'uso', status: 'pendiente', validator: { id: 'v', name: 'Validador', type: 'persona-competente', qualifications: [] } },
-        system,
-      )
-      filename = `${system.name}-certificado.txt`
-    }
+  function downloadContent(content: string, filename: string) {
     const blob = new Blob([content], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -65,7 +64,13 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
     a.download = filename
     a.click()
     URL.revokeObjectURL(url)
-    setStatus('Informe descargado')
+    setStatus('Archivo descargado')
+  }
+
+  const levelColors: Record<string, string> = {
+    verde: '#22c55e',
+    ambar: '#f59e0b',
+    rojo: '#ef4444',
   }
 
   return (
@@ -80,6 +85,12 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
         </button>
         <button className={tab === 'analisis' ? 'active' : ''} onClick={() => setTab('analisis')}>
           Análisis EN 15512
+        </button>
+        <button className={tab === 'danos' ? 'active' : ''} onClick={() => setTab('danos')}>
+          Daños EN 15635
+        </button>
+        <button className={tab === 'placa' ? 'active' : ''} onClick={() => setTab('placa')}>
+          Placa
         </button>
       </div>
 
@@ -100,7 +111,9 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
               {specValidation.issues.map((issue, i) => <li key={i}>{issue}</li>)}
             </ul>
           )}
-          <button className="btn muted" onClick={downloadReport}>Descargar especificación</button>
+          <button className="btn muted" onClick={() => downloadContent(generateSpecificationReport(spec, system), `${system.name}-especificacion.txt`)}>
+            Descargar especificación
+          </button>
         </div>
       )}
 
@@ -125,20 +138,20 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
           </label>
           <div className="required-validations">
             <b>Validaciones requerida:</b>
-            <ul>
-              {requiredValidations.map(v => <li key={v}>{v}</li>)}
-            </ul>
+            <ul>{requiredValidations.map(v => <li key={v}>{v}</li>)}</ul>
           </div>
           <div className={`validation-status ${validityCheck.valid ? 'valid' : 'invalid'}`}>
             {validityCheck.valid ? '✓ Válido para uso' : `✗ Faltan: ${validityCheck.missingValidations.join(', ')}`}
           </div>
-          {validityCheck.missingInspections.length > 0 && (
-            <div className="warning">
-              <b>Inspecciones pendientes:</b>
-              <ul>{validityCheck.missingInspections.map((m, i) => <li key={i}>{m}</li>)}</ul>
-            </div>
-          )}
-          <button className="btn muted" onClick={downloadReport}>Generar certificado</button>
+          <button className="btn muted" onClick={() => downloadContent(
+            generateCertificateContent(
+              { id: 'temp', systemId: system.id, validationType: 'uso', status: 'pendiente', validator: { id: 'v', name: 'Validador', type: 'persona-competente', qualifications: [] } },
+              system,
+            ),
+            `${system.name}-certificado.txt`,
+          )}>
+            Generar certificado
+          </button>
         </div>
       )}
 
@@ -159,13 +172,67 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
                   </div>
                 ))}
               </div>
-              {analysisResult.warnings.length > 0 && (
-                <div className="warnings">
-                  {analysisResult.warnings.map((w: string, i: number) => <p key={i} className="hint">{w}</p>)}
-                </div>
-              )}
             </div>
           )}
+        </div>
+      )}
+
+      {tab === 'danos' && (
+        <div className="tab-content">
+          <h4>UNE-EN 15635:2010 — Evaluación de Daños</h4>
+          <label className="field-label">
+            Pieza a evaluar
+            <select value={selectedPartForDamage} onChange={e => setSelectedPartForDamage(e.target.value)}>
+              {system.parts.slice(0, 20).map(part => (
+                <option key={part.id} value={part.id}>{part.name} ({part.kind})</option>
+              ))}
+            </select>
+          </label>
+          <label className="field-label">
+            Deformación medida (mm)
+            <input
+              type="number"
+              value={damageMeasurement}
+              onChange={e => setDamageMeasurement(Number(e.target.value))}
+              min={0}
+              step={0.5}
+            />
+          </label>
+          {damageAssessment && (
+            <div className="damage-result" style={{ borderLeft: `4px solid ${levelColors[damageAssessment.level]}` }}>
+              <h5 style={{ color: levelColors[damageAssessment.level] }}>
+                Nivel {damageAssessment.level.toUpperCase()}
+              </h5>
+              <p><b>Acción requerida:</b> {damageAssessment.requiresAction}</p>
+              <p><b>Descripción:</b> {damageAssessment.description}</p>
+              <p><b>Medición:</b> {damageAssessment.measurementMm} mm</p>
+              <p><b>Límite ámbar:</b> {damageAssessment.limitMm} mm</p>
+            </div>
+          )}
+          <div className="damage-legend">
+            <h5>Leyenda de niveles</h5>
+            <p style={{ color: '#22c55e' }}>● VERDE: Solo requiere vigilancia (≤3mm puntales, ≤5mm largueros)</p>
+            <p style={{ color: '#f59e0b' }}>● ÁMBAR: Actuación cuanto antes (≤10mm puntales, ≤15mm largueros)</p>
+            <p style={{ color: '#ef4444' }}>● ROJO: Actuación inmediata (mayor que límites ámbar)</p>
+          </div>
+        </div>
+      )}
+
+      {tab === 'placa' && (
+        <div className="tab-content">
+          <h4>UNE-EN 15635:2010 — Placa de Caractéristiques</h4>
+          <div className="rating-plate-preview" style={{ border: '2px solid #333', padding: '16px', maxWidth: '300px' }}>
+            <h4 style={{ textAlign: 'center', margin: '0 0 12px 0' }}>PLACA DE CHARACTERISTICAS</h4>
+            <p><b>Sistema:</b> {ratingPlate.systemName}</p>
+            <p><b>Carga máx/nivel:</b> {ratingPlate.maxLoadPerLevelKg} kg</p>
+            <p><b>Carga máx/vano:</b> {ratingPlate.maxLoadPerBayKg} kg</p>
+            <p><b>Niveles:</b> {ratingPlate.numberOfLevels}</p>
+            <p><b>Altura:</b> {ratingPlate.heightMm} mm</p>
+            <p style={{ fontSize: '10px', marginTop: '8px' }}>UNE-EN 15635:2010</p>
+          </div>
+          <button className="btn muted" onClick={() => downloadContent(generateRatingPlateContent(ratingPlate), `${system.name}-placa.txt`)}>
+            Descargar placa
+          </button>
         </div>
       )}
     </section>
