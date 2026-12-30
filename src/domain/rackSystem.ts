@@ -166,8 +166,9 @@ export function createConventionalRack(input: RackInput, id: string): RackSystem
 }
 
 export function regenerateRackSystem(system: RackSystem): RackSystem {
-  const input = { ...system, x: system.bounds.x, y: system.bounds.y }
   const post = Math.max(70, system.uprightWidthMm)
+  // bounds stores the outer extent (origin minus half an upright), not the generator origin.
+  const input = { ...system, x: system.bounds.x + post / 2, y: system.bounds.y + post / 2 }
   const generated = makeParts(input)
   const inferred = inferLegacyOverrides(system.parts, generated)
   const overrides = [...(system.partOverrides ?? [])]
