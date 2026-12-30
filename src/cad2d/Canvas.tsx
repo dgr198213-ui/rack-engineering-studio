@@ -152,7 +152,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
   const [dimensionStart, setDimensionStart] = useState<Point | null>(null)
   const [angularPoints, setAngularPoints] = useState<Point[]>([])
   const [chainPoints, setChainPoints] = useState<Point[]>([])
-  const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => layers.findIndex(layer => layer.id === a.layerId) - layers.findIndex(layer => layer.id === b.layerId))
+  const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => layers.findIndex(layer => layer.id === b.layerId) - layers.findIndex(layer => layer.id === a.layerId))
   const isLayerLocked = (entity: Entity) => layers.find(layer => layer.id === entity.layerId)?.locked === true
 
   useEffect(() => { setDimensionStart(null); setAngularPoints([]); setChainPoints([]) }, [tool, view])
@@ -249,6 +249,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
           ctx.fillStyle = '#334155'; ctx.font = '10px sans-serif'; ctx.fillText(entity.name, topLeft.x + 3, topLeft.y + height + 12)
         }
       }
+      if (chainPoints.length > 1) { ctx.save(); ctx.strokeStyle = '#b45309'; ctx.setLineDash([5,4]); ctx.beginPath(); chainPoints.map(point).forEach((p,index)=>index===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y)); ctx.stroke(); ctx.restore() }
       for (const pending of [...angularPoints, ...chainPoints, ...(dimensionStart ? [dimensionStart] : [])]) { const marker = point(pending); ctx.strokeStyle = '#b45309'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(marker.x, marker.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
       const zero = point({ x: 0, y: 0 }); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(zero.x - 8, zero.y); ctx.lineTo(zero.x + 8, zero.y); ctx.moveTo(zero.x, zero.y - 8); ctx.lineTo(zero.x, zero.y + 8); ctx.stroke()
