@@ -18,7 +18,10 @@ function projectedBounds(entity: Entity, view: View): Rect | null {
   if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
   return { x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }
 }
-function belongsToProfileFrame(part: RackSystem['parts'][number], frameIndex: number) {\n const frame = frameIndex + 1\n return part.name.startsWith(\`Montante \${frame} `) || part.name.startsWith(\`Placa base \${frame} `) || part.name.startsWith(\`Anclaje \${frame} `) || part.name.startsWith(\`Diagonal bastidor \${frame} `) || part.name.startsWith(\`Travesaño bastidor \${frame} `) || part.name === \`Protector \${frame}\`\n}\nfunction drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null, profileFrameIndex: number) {
+function belongsToProfileFrame(part: RackSystem['parts'][number], frameIndex: number) {
+ const frame = frameIndex + 1\n return part.name.startsWith(\`Montante \${frame} `) || part.name.startsWith(\`Placa base \${frame} `) || part.name.startsWith(\`Anclaje \${frame} `) || part.name.startsWith(\`Diagonal bastidor \${frame} `) || part.name.startsWith(\`Travesaño bastidor \${frame} `) || part.name === \`Protector \${frame}\`
+}
+function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null, profileFrameIndex: number) {
  const color=selected?'#0d9488':'#334155'
  const rect=(x:number,y:number,w:number,h:number,fill=true)=>{const a=point({x,y:y+h}),b=point({x:x+w,y});const left=Math.min(a.x,b.x),top=Math.min(a.y,b.y),width=Math.abs(b.x-a.x),height=Math.abs(b.y-a.y);if(fill){ctx.fillStyle=color;ctx.fillRect(left,top,width,height)}else ctx.strokeRect(left,top,width,height)}
  const line=(x1:number,y1:number,x2:number,y2:number)=>{const a=point({x:x1,y:y1}),b=point({x:x2,y:y2});ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
