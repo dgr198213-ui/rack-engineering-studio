@@ -103,6 +103,9 @@ describe('renderer-neutral rack part geometry', () => {
     ['protector', 'protector' as const, 'box-envelope'],
     ['pallet', 'pallet' as const, 'box-envelope'],
     ['anchor', 'anchor' as const, 'cylinder-envelope'],
+    ['connector plate', 'connector' as const, 'box-envelope'],
+    ['connector hook', 'connectorHook' as const, 'box-envelope'],
+    ['locking pin', 'lockingPin' as const, 'cylinder-envelope'],
   ])('generates a closed generic solid envelope for %s', (_label, kind, source) => {
     const geometry = rackPartToGeometry3D({ ...upright, kind, x: 10, y: 20, z: 30, width: 120, depth: 100, height: 12 })
     expect(geometry.solidMesh).toBeDefined()
