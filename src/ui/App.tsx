@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
@@ -80,6 +80,19 @@ export default function App() {
     setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
     setStatus('Cambio rehecho')
   }
+
+  useEffect(() => {
+    const handleHistoryShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
+      if (!(event.ctrlKey || event.metaKey)) return
+      const key = event.key.toLowerCase()
+      if (key === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo() }
+      else if (key === 'y') { event.preventDefault(); redo() }
+    }
+    window.addEventListener('keydown', handleHistoryShortcut)
+    return () => window.removeEventListener('keydown', handleHistoryShortcut)
+  }, [history, project])
 
 
   function fitView(target: View = view) {
