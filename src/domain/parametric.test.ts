@@ -76,7 +76,7 @@ describe('conventional rack parametric definition', () => {
 
   it('generates explicit 3D endpoints for alternating vertical-frame diagonals', () => {
     const rack = createConventionalRack(validInput, 'rack-geometry')
-    const diagonals = rack.parts.filter(part => part.kind === 'diagonal')
+    const diagonals = rack.parts.filter(part => part.kind === 'diagonal' && part.name.startsWith('Diagonal bastidor'))
     expect(diagonals).toHaveLength((validInput.bayCount + 1) * validInput.bracePanels)
     expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
     expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z !== part.axis.end.z)).toBe(true)

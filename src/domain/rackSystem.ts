@@ -1,5 +1,5 @@
 import type { RackPart, RackSystem, RackPartOverride } from './model'
-import { createFrameBracing } from '../geometry/rackFrame'
+import { createFrameBracing, createHorizontalBracing } from '../geometry/rackFrame'
 
 export type RackInput = Omit<RackSystem, 'id' | 'name' | 'layerId' | 'type' | 'bounds' | 'parts' | 'partOverrides' | 'suppressedPartKeys'> & { x: number; y: number }
 
@@ -11,6 +11,7 @@ function makeParts(input: RackInput): RackPart[] {
   const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm), frontY = depthMm - post, beamDepth = 100, beamHeight = 120, base = 160
   const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)
+  const planBraceSegments = createHorizontalBracing(bayCount * bayWidthMm, depthMm, bayCount)
   const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }
   const braceSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: 40, depthMm: 28, thicknessMm: 2, lipMm: 8, provenance: 'generic-illustrative', manufacturer: null }
   const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
@@ -52,6 +53,20 @@ function makeParts(input: RackInput): RackPart[] {
         x - braceThickness / 2, post / 2, z, braceThickness, depthMm - post, braceThickness, braceSection)
       parts[parts.length - 1].axis = { start, end }
     }
+  }
+
+  // Separate longitudinal stability system in the horizontal plan plane.
+  // This is schematic geometry and remains distinct from each frame's vertical lattice.
+  const planBraceZ = heightMm - post / 2
+  for (let panel = 0; panel < planBraceSegments.length; panel++) {
+    const segment = planBraceSegments[panel]
+    const start = { x: segment.start.x, y: segment.start.y, z: planBraceZ }
+    const end = { x: segment.end.x, y: segment.end.y, z: planBraceZ }
+    const thickness = Math.max(20, post / 4)
+    add(`plan-bracing:panel:${panel + 1}`, 'diagonal', `Diagonal horizontal planta ${panel + 1}`,
+      Math.min(start.x, end.x), Math.min(start.y, end.y), planBraceZ - thickness / 2,
+      Math.abs(end.x - start.x), Math.abs(end.y - start.y), thickness, braceSection)
+    parts[parts.length - 1].axis = { start, end }
   }
 
   for (let bay = 0; bay < bayCount; bay++) {
