@@ -88,6 +88,17 @@ function makeParts(input: RackInput): RackPart[] {
         { targetPartId: beam.id, role: 'connector-to-beam', family: 'generic-beam-connector', manufacturerDetail: 'unspecified' },
         { targetPartId: upright.id, role: 'connector-to-upright', family: 'generic-connector-to-upright', manufacturerDetail: 'unspecified' },
       ]
+      // Three generic hook tabs represent engagement into upright slots.
+      // Their shape and pitch remain illustrative until a manufacturer detail is selected.
+      for (let hook = 0; hook < 3; hook++) {
+        const hookX = end === 'left' ? connectorX - 18 : connectorX + 12
+        const hookKey = `${connectorKey}:hook:${hook + 1}`
+        add(hookKey, 'connectorHook', `Garra conector bastidor ${frameNumber} vano ${bay} nivel ${level} ${hook + 1}`,
+          hookX, connectorY + 29, connectorZ + 18 + hook * 42, 18, 12, 14)
+        parts[parts.length - 1].connections = [
+          { targetPartId: connector.id, role: 'hook-to-connector', family: 'generic-hook-to-connector', manufacturerDetail: 'unspecified' },
+        ]
+      }
       const pinKey = `${connectorKey}:locking-pin`
       add(pinKey, 'lockingPin', `Seguro larguero bastidor ${frameNumber} vano ${bay} nivel ${level}`, connectorX + 2, connectorY + 29, connectorZ + 116, 8, 12, 24)
       parts[parts.length - 1].connections = [
