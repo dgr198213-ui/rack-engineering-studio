@@ -65,7 +65,7 @@ export default function Rack3DView({ system, selectedPartId, onSelectPart }: Pro
         const fill = colors[part.kind] ?? '#64748b'
         return <g key={part.partId} onClick={()=>onSelectPart(part.partId)} style={{cursor:'pointer'}}>
           {part.solidFaces?.map((face,i)=><polygon key={`solid-face-${i}`} points={face.map(point=>`${point.x},${point.y}`).join(' ')} fill={fill} fillOpacity={picked ? 0.72 : 0.48} stroke="none"/>)}
-          {part.profileEdges?.length ? part.profileEdges.map((edge,i)=><line key={`profile-${i}`} x1={edge[0].x} y1={edge[0].y} x2={edge[1].x} y2={edge[1].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.6}/>) : edges.map(([a,b],i)=><line key={i} x1={part.points[a].x} y1={part.points[a].y} x2={part.points[b].x} y2={part.points[b].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.15} opacity={part.kind==='pallet'?.38:.86}/>)}
+          {part.profileEdges?.length ? part.profileEdges.map((edge,i)=><line key={`profile-${i}`} x1={edge[0].x} y1={edge[0].y} x2={edge[1].x} y2={edge[1].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.6}/>) : (part.kind==='diagonal' && part.axis ? [] : edges.map(([a,b],i)=><line key={i} x1={part.points[a].x} y1={part.points[a].y} x2={part.points[b].x} y2={part.points[b].y} stroke={picked?'#db2777':fill} strokeWidth={picked?3:1.15} opacity={part.kind==='pallet'?.38:.86}/>))}
           {part.axis && !part.profileEdges?.length && <line x1={part.axis[0].x} y1={part.axis[0].y} x2={part.axis[1].x} y2={part.axis[1].y} stroke={picked?'#db2777':'#0f172a'} strokeWidth={picked?4:2.5} />}
         </g>
       })}

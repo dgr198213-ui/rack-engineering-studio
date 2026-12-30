@@ -1,5 +1,5 @@
 import type { RackPart, RackSystem, RackPartOverride } from './model'
-import { createHorizontalBracing } from '../geometry/rackFrame'
+import { createFrameBracing } from '../geometry/rackFrame'
 
 export type RackInput = Omit<RackSystem, 'id' | 'name' | 'layerId' | 'type' | 'bounds' | 'parts' | 'partOverrides' | 'suppressedPartKeys'> & { x: number; y: number }
 
@@ -10,7 +10,7 @@ function makeParts(input: RackInput): RackPart[] {
   }
   const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm), frontY = depthMm - post, beamDepth = 100, beamHeight = 120, base = 160
-  const braceSegments = createHorizontalBracing(bayCount * bayWidthMm, depthMm, input.bracePanels)
+  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)
 
   for (let frame = 0; frame <= bayCount; frame++) {
     const x = frame * bayWidthMm
@@ -26,18 +26,29 @@ function makeParts(input: RackInput): RackPart[] {
     if (input.includeProtectors && frame > 0) {
       add(`frame:${frame + 1}:protector:front`, 'protector', `Protector ${frame + 1}`, x - post / 2, frontY - post / 2, 0, post + 180, post + 100, 450)
     }
-  }
 
+    // Frame bracing lies in the vertical Y-Z plane, between the two uprights.
+    // The diagonals alternate direction from node to node to form one continuous zigzag.
+    const braceThickness = Math.max(20, post / 4)
+    for (let panel = 0; panel < braceSegments.length; panel++) {
+      const segment = braceSegments[panel]
+      const start = { x, y: segment.start.x, z: segment.start.y }
+      const end = { x, y: segment.end.x, z: segment.end.y }
+      const key = `frame:${frame + 1}:panel:${panel + 1}`
+      add(`${key}:diagonal`, 'diagonal', `Diagonal bastidor ${frame + 1} ${panel + 1}`,
+        x - braceThickness / 2, Math.min(start.y, end.y), Math.min(start.z, end.z),
+        braceThickness, Math.abs(end.y - start.y), Math.abs(end.z - start.z))
+      parts[parts.length - 1].axis = { start, end }
+    }
 
-  // Horizontal plan bracing: alternating diagonals across rack depth, kept at one Z plane.
-  for (let panel = 0; panel < braceSegments.length; panel++) {
-    const segment = braceSegments[panel]
-    const start = { x: segment.start.x, y: segment.start.y, z: heightMm - post / 2 }
-    const end = { x: segment.end.x, y: segment.end.y, z: heightMm - post / 2 }
-    const panelKey = `plan-bracing:panel:${panel + 1}`
-    const thickness = Math.max(20, post / 4)
-    add(`${panelKey}:diagonal`, 'diagonal', `Diagonal horizontal ${panel + 1}`, Math.min(start.x, end.x), Math.min(start.y, end.y), start.z - thickness / 2, Math.abs(end.x - start.x), Math.abs(end.y - start.y), thickness)
-    parts[parts.length - 1].axis = { start, end }
+    // Top and bottom horizontal ties complete the frame lattice.
+    for (const [position, z] of [['inferior', braceThickness], ['superior', heightMm - 2 * braceThickness]] as const) {
+      const start = { x, y: post / 2, z: z + braceThickness / 2 }
+      const end = { x, y: depthMm - post / 2, z: z + braceThickness / 2 }
+      add(`frame:${frame + 1}:tie:${position}`, 'horizontal', `Travesaño bastidor ${frame + 1} ${position}`,
+        x - braceThickness / 2, post / 2, z, braceThickness, depthMm - post, braceThickness)
+      parts[parts.length - 1].axis = { start, end }
+    }
   }
 
   for (let bay = 0; bay < bayCount; bay++) {
