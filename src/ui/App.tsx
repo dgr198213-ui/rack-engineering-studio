@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
+import { findObjectSnap } from '../cad2d/objectSnap'
 import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
 import { createProject, type AngularDimension, type DimensionChain, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
@@ -39,6 +40,11 @@ export default function App() {
   const visibleEntities = project.entities.filter(entity => project.layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => project.layers.findIndex(layer => layer.id === b.layerId) - project.layers.findIndex(layer => layer.id === a.layerId))
   const activeRack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem')
   const isLayerLocked = (layerId: string) => project.layers.find(layer => layer.id === layerId)?.locked === true
+  const resolveSnap = (point: Point): Point => {
+    if (!snapEnabled) return point
+    const objectSnap = findObjectSnap(project.entities, point, 10 / Math.max(scale, 0.001))
+    return objectSnap?.point ?? { x: snap(point.x), y: snap(point.y) }
+  }
 
   function moveLayer(id: string, direction: -1 | 1) {
     update(current => {
@@ -146,8 +152,8 @@ export default function App() {
 
   function createDimension(start: Point, end: Point) {
     if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta. Actívala y desbloquéala para crear cotas.'); return }
-    const first = snapEnabled ? { x: snap(start.x), y: snap(start.y) } : start
-    const second = snapEnabled ? { x: snap(end.x), y: snap(end.y) } : end
+    const first = resolveSnap(start)
+    const second = resolveSnap(end)
     const length = dimensionLength({ id: 'preview', name: 'Cota', layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 })
     if (length < 1) { setStatus('La cota necesita dos puntos distintos.'); return }
     const id = crypto.randomUUID()
@@ -159,7 +165,7 @@ export default function App() {
 
   function createAngularDimension(vertex: Point, start: Point, end: Point) {
     if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta.'); return }
-    const snapPoint = (point: Point) => snapEnabled ? { x: snap(point.x), y: snap(point.y) } : point
+    const snapPoint = resolveSnap
     const v = snapPoint(vertex), a = snapPoint(start), b = snapPoint(end)
     const lenA = Math.hypot(a.x-v.x,a.y-v.y), lenB = Math.hypot(b.x-v.x,b.y-v.y)
     if (lenA < 1 || lenB < 1) { setStatus('La cota angular necesita dos brazos no nulos.'); return }
@@ -175,7 +181,7 @@ export default function App() {
 
   function createDimensionChain(points: Point[]) {
     if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta.'); return }
-    const vertices = points.map(point => snapEnabled ? { x:snap(point.x), y:snap(point.y) } : point)
+    const vertices = points.map(resolveSnap)
     const distinct = vertices.filter((point,index) => index === 0 || Math.hypot(point.x-vertices[index-1].x,point.y-vertices[index-1].y) >= 1)
     if (distinct.length < 2) { setStatus('La cadena necesita al menos dos puntos distintos.'); return }
     const id = crypto.randomUUID()
@@ -265,7 +271,7 @@ export default function App() {
   function place(rawPoint: Point) {
     const targetLayerId = tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment'
     if (isLayerLocked(targetLayerId)) { setStatus(`La capa ${project.layers.find(layer => layer.id === targetLayerId)?.name ?? targetLayerId} está bloqueada.`); return }
-    const point = snapEnabled ? { x: snap(rawPoint.x), y: snap(rawPoint.y) } : rawPoint
+    const point = resolveSnap(rawPoint)
     const id = crypto.randomUUID()
     const base = { id, name: '', layerId: targetLayerId }
     let entity: Entity
