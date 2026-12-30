@@ -15,9 +15,11 @@ import {
 import { analyzeStructuralModelEN15512 } from '../engineering/structuralAnalysisEN15512'
 import { buildStructuralModelFromRack } from '../engineering/structuralModel'
 import {
-  assessDamage,
-  generateRatingPlate,
-  generateRatingPlateContent,
+  assessDamageEN15635,
+  generateRatingPlateEN15635,
+  generateRatingPlateContentEN15635,
+  DAMAGE_CODES,
+  type DamageCode,
 } from '../engineering/damageAssessmentEN15635'
 
 type Props = {
@@ -34,14 +36,16 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
   const [analysisResult, setAnalysisResult] = useState<any>(null)
   const [damageMeasurement, setDamageMeasurement] = useState(5)
   const [selectedPartForDamage, setSelectedPartForDamage] = useState(system.parts[0]?.id ?? '')
+  const [damageCode, setDamageCode] = useState<DamageCode>('DF')
   
   const spec = getDefaultSpecification(system)
   const specValidation = validateSpecification(spec)
   const requiredValidations = getRequiredValidations(lifecycleState)
-  const ratingPlate = generateRatingPlate(system)
+  const ratingPlate = generateRatingPlateEN15635(system)
   
   const selectedPart = system.parts.find(p => p.id === selectedPartForDamage) ?? system.parts[0]
-  const damageAssessment = selectedPart ? assessDamage(selectedPart, damageMeasurement, 'deformacion') : null
+  const beamLength = selectedPart?.kind === 'beam' ? selectedPart.width : undefined
+  const damageAssessment = selectedPart ? assessDamageEN15635(selectedPart, damageMeasurement, damageCode, beamLength) : null
   
   // Mock validation records for demonstration
   const mockRecords: ValidationRecord[] = []
@@ -189,6 +193,14 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
             </select>
           </label>
           <label className="field-label">
+            Tipo de daño
+            <select value={damageCode} onChange={e => setDamageCode(e.target.value as DamageCode)}>
+              {Object.entries(DAMAGE_CODES).map(([code, desc]) => (
+                <option key={code} value={code}>{code}: {desc}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field-label">
             Deformación medida (mm)
             <input
               type="number"
@@ -201,19 +213,19 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
           {damageAssessment && (
             <div className="damage-result" style={{ borderLeft: `4px solid ${levelColors[damageAssessment.level]}` }}>
               <h5 style={{ color: levelColors[damageAssessment.level] }}>
-                Nivel {damageAssessment.level.toUpperCase()}
+                Nivel {damageAssessment.level.toUpperCase()} — {damageAssessment.damageCode}
               </h5>
               <p><b>Acción requerida:</b> {damageAssessment.requiresAction}</p>
+              {damageAssessment.actionDeadline && <p><b>Plazo:</b> {damageAssessment.actionDeadline}</p>}
               <p><b>Descripción:</b> {damageAssessment.description}</p>
               <p><b>Medición:</b> {damageAssessment.measurementMm} mm</p>
-              <p><b>Límite ámbar:</b> {damageAssessment.limitMm} mm</p>
             </div>
           )}
           <div className="damage-legend">
-            <h5>Leyenda de niveles</h5>
-            <p style={{ color: '#22c55e' }}>● VERDE: Solo requiere vigilancia (≤3mm puntales, ≤5mm largueros)</p>
-            <p style={{ color: '#f59e0b' }}>● ÁMBAR: Actuación cuanto antes (≤10mm puntales, ≤15mm largueros)</p>
-            <p style={{ color: '#ef4444' }}>● ROJO: Actuación inmediata (mayor que límites ámbar)</p>
+            <h5>Leyenda de niveles (EN 15635 / Compendio)</h5>
+            <p style={{ color: '#22c55e' }}>● VERDE: Solo vigilancia. Reevaluar en inspección anual.</p>
+            <p style={{ color: '#f59e0b' }}>● ÁMBAR: Etiquetar, prohibir nuevas cargas. Plazo: 1 mes.</p>
+            <p style={{ color: '#ef4444' }}>● ROJO: Descarga inmediata, aislamiento, sustitución. PROHIBIDA reparación.</p>
           </div>
         </div>
       )}
@@ -221,16 +233,20 @@ export default function NormativaPanel({ system, projectId, setStatus }: Props) 
       {tab === 'placa' && (
         <div className="tab-content">
           <h4>UNE-EN 15635:2010 — Placa de Caractéristiques</h4>
-          <div className="rating-plate-preview" style={{ border: '2px solid #333', padding: '16px', maxWidth: '300px' }}>
+          <div className="rating-plate-preview" style={{ border: '2px solid #333', padding: '16px', maxWidth: '350px' }}>
             <h4 style={{ textAlign: 'center', margin: '0 0 12px 0' }}>PLACA DE CHARACTERISTICAS</h4>
             <p><b>Sistema:</b> {ratingPlate.systemName}</p>
+            <p><b>Carga máx/palet:</b> {ratingPlate.maxLoadPerPalletKg} kg</p>
             <p><b>Carga máx/nivel:</b> {ratingPlate.maxLoadPerLevelKg} kg</p>
-            <p><b>Carga máx/vano:</b> {ratingPlate.maxLoadPerBayKg} kg</p>
+            <p><b>Carga máx/módulo:</b> {ratingPlate.maxLoadPerBayKg} kg</p>
             <p><b>Niveles:</b> {ratingPlate.numberOfLevels}</p>
-            <p><b>Altura:</b> {ratingPlate.heightMm} mm</p>
-            <p style={{ fontSize: '10px', marginTop: '8px' }}>UNE-EN 15635:2010</p>
+            <div style={{ fontSize: '10px', marginTop: '8px', borderTop: '1px solid #ccc', paddingTop: '8px' }}>
+              <b>AVISOS:</b>
+              {ratingPlate.safetyWarnings.slice(0, 3).map((w, i) => <p key={i} style={{ margin: '2px 0' }}>• {w}</p>)}
+            </div>
+            <p style={{ fontSize: '10px', marginTop: '8px' }}>UNE-EN 15635:2010 / NTP 852</p>
           </div>
-          <button className="btn muted" onClick={() => downloadContent(generateRatingPlateContent(ratingPlate), `${system.name}-placa.txt`)}>
+          <button className="btn muted" onClick={() => downloadContent(generateRatingPlateContentEN15635(ratingPlate), `${system.name}-placa.txt`)}>
             Descargar placa
           </button>
         </div>

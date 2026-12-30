@@ -2,245 +2,292 @@ import type { RackSystem, RackPart } from '../domain/model'
 
 export type DamageLevel = 'verde' | 'ambar' | 'rojo'
 
+export type DamageCode =
+  | 'DB' // Doblado
+  | 'DF' // Deformación
+  | 'FV' // Fuera de Verticalidad
+  | 'DC' // Descolocación
+  | 'DR' // Deformación Residual
+  | 'DS' // Defecto de Soldadura
+  | 'DU' // Deformación de Uñas
+  | 'DP' // Defecto de Pintura
+  | 'FH' // Fuera de Horizontalidad
+
 export type DamageAssessment = {
   partId: string
   partKind: RackPart['kind']
-  damageType: 'deformacion' | 'grieta' | 'corrosion' | 'desalineacion' | 'otro'
+  damageCode: DamageCode
   measurementMm: number
-  limitMm: number
+  beamLengthMm?: number
   level: DamageLevel
-  requiresAction: 'vigilancia' | 'actuacion-pronta' | 'actuacion-inmediata'
+  requiresAction: 'vigilancia' | 'actuacion-pronta' | 'descarga-inmediata'
   description: string
+  actionDeadline?: string
 }
 
 export type RatingPlate = {
   systemId: string
   systemName: string
+  maxLoadPerPalletKg: number
   maxLoadPerLevelKg: number
   maxLoadPerBayKg: number
   numberOfLevels: number
   bayWidthMm: number
   heightMm: number
   depthMm: number
+  clearanceDmm: number // Distance between beam levels
+  clearanceEmm: number // Height to first beam level
   manufacturer?: string
   standardReference: string
   issueDate: string
+  safetyWarnings: string[]
 }
 
 /**
- * Damage assessment limits per UNE-EN 15635 section 9.5
- * For uprights (puntales) in APR systems
+ * Damage codes per EN 15635 and compendium
  */
-export const UPRIGHT_DAMAGE_LIMITS = {
-  green: { maxDeformationMm: 3, description: 'Solo requiere vigilancia' },
-  amber: { maxDeformationMm: 10, description: 'Daños peligrosos que exigen actuación cuanto antes' },
-  red: { maxDeformationMm: Infinity, description: 'Daños graves que exigen actuación inmediata' },
+export const DAMAGE_CODES: Record<DamageCode, string> = {
+  DB: 'Doblado (deformación plástica severa)',
+  DF: 'Deformación (deformación lineal generalizada)',
+  FV: 'Fuera de Verticalidad (desplome del bastidor)',
+  DC: 'Descolocación (anclajes, pernos, placas)',
+  DR: 'Deformación Residual (flecha remanente)',
+  DS: 'Defecto de Soldadura (grietas, fisuras)',
+  DU: 'Deformación de Uñas (lengüetas de enganche)',
+  DP: 'Defecto de Pintura (oxidación)',
+  FH: 'Fuera de Horizontalidad (desnivel entre largueros)',
+}
+
+/**
+ * Beam residual deformation limits per compendium (EN 15635 / FNMT)
+ * Vertical: ≤ 0.20 × (L/200)
+ * Lateral: ≤ 0.50 × (L/200)
+ */
+export function getBeamResidualLimits(beamLengthMm: number): { verticalMaxMm: number; lateralMaxMm: number; nominalDeflectionMm: number } {
+  const nominalDeflection = beamLengthMm / 200
+  return {
+    nominalDeflectionMm: nominalDeflection,
+    verticalMaxMm: 0.20 * nominalDeflection,
+    lateralMaxMm: 0.50 * nominalDeflection,
+  }
+}
+
+/**
+ * Upright damage limits per EN 15635
+ */
+export const UPRIGHT_LIMITS = {
+  greenMaxMm: 3,
+  amberMaxMm: 10,
 } as const
 
 /**
- * Damage assessment limits for beams (largueros)
+ * Assesses damage per EN 15635 with compendium limits.
  */
-export const BEAM_DAMAGE_LIMITS = {
-  green: { maxDeformationMm: 5, description: 'Solo requiere vigilancia' },
-  amber: { maxDeformationMm: 15, description: 'Daños peligrosos que exigen actuación cuanto antes' },
-  red: { maxDeformationMm: Infinity, description: 'Daños graves que exigen actuación inmediata' },
-} as const
-
-/**
- * Assesses damage on a part per EN 15635.
- */
-export function assessDamage(
+export function assessDamageEN15635(
   part: RackPart,
-  measuredDeformationMm: number,
-  damageType: DamageAssessment['damageType'],
+  measurementMm: number,
+  damageCode: DamageCode,
+  beamLengthMm?: number,
 ): DamageAssessment {
-  const isUpright = part.kind === 'upright' || part.kind === 'cantileverColumn'
   const isBeam = part.kind === 'beam' || part.kind === 'cantileverArm'
-  
-  const limits = isUpright ? UPRIGHT_DAMAGE_LIMITS : isBeam ? BEAM_DAMAGE_LIMITS : UPRIGHT_DAMAGE_LIMITS
   
   let level: DamageLevel
   let requiresAction: DamageAssessment['requiresAction']
-  let limitMm: number
   let description: string
+  let actionDeadline: string | undefined
   
-  if (measuredDeformationMm <= limits.green.maxDeformationMm) {
-    level = 'verde'
-    requiresAction = 'vigilancia'
-    limitMm = limits.green.maxDeformationMm
-    description = limits.green.description
-  } else if (measuredDeformationMm <= limits.amber.maxDeformationMm) {
-    level = 'ambar'
-    requiresAction = 'actuacion-pronta'
-    limitMm = limits.amber.maxDeformationMm
-    description = limits.amber.description
+  if (isBeam && beamLengthMm) {
+    // Beam residual deformation check
+    const limits = getBeamResidualLimits(beamLengthMm)
+    if (measurementMm <= limits.verticalMaxMm) {
+      level = 'verde'
+      requiresAction = 'vigilancia'
+      description = 'Deformación residual dentro de límites. Reevaluar en próxima inspección anual.'
+    } else if (measurementMm <= limits.lateralMaxMm) {
+      level = 'ambar'
+      requiresAction = 'actuacion-pronta'
+      description = 'Deformación residual supera límite vertical. Etiquetar y prohibir nuevas cargas. Plazo: 1 mes.'
+      actionDeadline = '1 mes'
+    } else {
+      level = 'rojo'
+      requiresAction = 'descarga-inmediata'
+      description = 'Deformación residual crítica. Descarga inmediata, aislamiento y sustitución por componente nuevo idéntico.'
+    }
   } else {
-    level = 'rojo'
-    requiresAction = 'actuacion-inmediata'
-    limitMm = limits.amber.maxDeformationMm
-    description = limits.red.description
+    // Upright/other damage check
+    if (measurementMm <= UPRIGHT_LIMITS.greenMaxMm) {
+      level = 'verde'
+      requiresAction = 'vigilancia'
+      description = 'Daño leve dentro de tolerancias. Registrar en informe ITE.'
+    } else if (measurementMm <= UPRIGHT_LIMITS.amberMaxMm) {
+      level = 'ambar'
+      requiresAction = 'actuacion-pronta'
+      description = 'Daño peligroso que supera límites. Etiquetar, prohibir nuevas cargas. Plazo: 1 mes.'
+      actionDeadline = '1 mes'
+    } else {
+      level = 'rojo'
+      requiresAction = 'descarga-inmediata'
+      description = 'Daño crítico. Descarga inmediata, aislamiento perimetral, sustitución por repuesto idéntico. PROHIBIDA reparación por enderezado.'
+    }
   }
   
   return {
     partId: part.id,
     partKind: part.kind,
-    damageType,
-    measurementMm: measuredDeformationMm,
-    limitMm,
+    damageCode,
+    measurementMm,
+    ...(beamLengthMm ? { beamLengthMm } : {}),
     level,
     requiresAction,
-    description,
+    description: `${DAMAGE_CODES[damageCode]}: ${description}`,
+    ...(actionDeadline ? { actionDeadline } : {}),
   }
 }
 
 /**
- * Generates a rating plate (placa de características) per EN 15635 Annex B.
+ * Generates rating plate per EN 15635 Annex B with NTP 852 warnings.
  */
-export function generateRatingPlate(system: RackSystem): RatingPlate {
-  // Calculate max load per level based on pallet configuration
-  const palletWeightKg = 500 // Typical loaded pallet
+export function generateRatingPlateEN15635(system: RackSystem): RatingPlate {
+  const palletWeightKg = 750 // Typical per compendium
   const maxLoadPerLevelKg = system.palletsPerLevel * palletWeightKg
   const maxLoadPerBayKg = maxLoadPerLevelKg * system.levels
+  const levelsHeight = system.heightMm / (system.levels + 1)
   
   return {
     systemId: system.id,
     systemName: system.name,
+    maxLoadPerPalletKg: palletWeightKg,
     maxLoadPerLevelKg,
     maxLoadPerBayKg,
     numberOfLevels: system.levels,
     bayWidthMm: system.bayWidthMm,
     heightMm: system.heightMm,
     depthMm: system.depthMm,
-    standardReference: 'UNE-EN 15635:2010',
+    clearanceDmm: Math.round(levelsHeight),
+    clearanceEmm: Math.round(levelsHeight),
+    standardReference: 'UNE-EN 15635:2010 / NTP 852',
     issueDate: new Date().toISOString().split('T')[0],
+    safetyWarnings: [
+      'No modificar la estructura sin aprobación del proveedor',
+      'PROHIBIDO trepar por la estructura',
+      'Informar de cualquier daño al PRSES',
+      'Cargas uniformemente distribuidas',
+      'Consultar siempre la norma EN 15635',
+    ],
   }
 }
 
 /**
- * Generates rating plate content as formatted text.
+ * Generates rating plate content with safety warnings.
  */
-export function generateRatingPlateContent(plate: RatingPlate): string {
+export function generateRatingPlateContentEN15635(plate: RatingPlate): string {
   return [
     'PLACA DE CARACTERISTICAS',
-    '========================',
-    'SEGUN UNE-EN 15635:2010',
+    '=========================',
+    'UNE-EN 15635:2010 / NTP 852',
     '',
     `SISTEMA: ${plate.systemName}`,
     `ID: ${plate.systemId}`,
     '',
     'CARGAS MAXIMAS ADMISIBLES:',
+    `  Por palet: ${plate.maxLoadPerPalletKg} kg`,
     `  Por nivel: ${plate.maxLoadPerLevelKg} kg`,
-    `  Por vano: ${plate.maxLoadPerBayKg} kg`,
+    `  Por modulo: ${plate.maxLoadPerBayKg} kg`,
     '',
     'DIMENSIONES:',
-    `  Numero de niveles: ${plate.numberOfLevels}`,
-    `  Ancho de vano: ${plate.bayWidthMm} mm`,
+    `  Niveles: ${plate.numberOfLevels}`,
+    `  Ancho vano: ${plate.bayWidthMm} mm`,
     `  Altura: ${plate.heightMm} mm`,
     `  Profundidad: ${plate.depthMm} mm`,
+    `  Cota d (entre niveles): ${plate.clearanceDmm} mm`,
+    `  Cota e (primer nivel): ${plate.clearanceEmm} mm`,
     '',
-    `Fecha de emision: ${plate.issueDate}`,
-    'Norma: UNE-EN 15635:2010',
+    'AVISOS DE SEGURIDAD:',
+    ...plate.safetyWarnings.map((w, i) => `  ${i + 1}. ${w}`),
+    '',
+    `Fecha: ${plate.issueDate}`,
     '',
     '---',
-    'La placa debe colocarse en lugar visible,',
-    'preferiblemente en las cabeceras de las estanterias.',
+    'COLOCAR EN CABECERAS DE ALINEACION, VISIBLE Y PERMANENTE.',
   ].join('\n')
 }
 
 /**
- * NTP 298/852 safety requirements for aisles and protections.
+ * Biomechanical limits per ISO/TR 12295 and Directive 90/269/CEE
  */
-export const NTP_SAFETY_REQUIREMENTS = {
-  aisleWidth: {
-    oneWay: { vehiclePlusM: 1.0, minMm: 1200 },
-    twoWay: { vehiclePlusM: 1.40, minMm: 1200 },
-    secondaryMinMm: 1000,
+export const BIOMECHANICAL_LIMITS = {
+  mujeres: { fuerzaInicialN: 240, fuerzaMantenidaN: 150 },
+  hombres: { fuerzaInicialN: 360, fuerzaMantenidaN: 250 },
+ _conditions: [
+    'Involucración corporal completa',
+    'Ejecución unipersonal erguida',
+    'Aplicación bimanual simétrica',
+    'Cinemática suave y controlada',
+    'Posicionamiento frontal directo',
+    'Ausencia de asistencias externas',
+  ],
+} as const
+
+/**
+ * Default yield strengths per EN 15512 when material not specified
+ */
+export const DEFAULT_YIELD_STRENGTHS = {
+  laminadoCalienteMPa: 200, // Hot-rolled steel
+  conformadoFrioMPa: 140,   // Cold-formed steel
+} as const
+
+/**
+ * NTP 852 safety requirements (updated from compendium)
+ */
+export const NTP852_REQUIREMENTS = {
+  uprightProtector: {
+    minHeightMm: 400,
+    minEnergyAbsorptionNm: 400,
+    measurementHeightRangeMm: { min: 100, max: 400 },
   },
-  protectors: {
-    minHeightMm: 300,
-    minEnergyAbsorptionKgM: 40,
-    color: 'vistoso',
+  frameExtension: {
+    exteriorMm: 500,
+    interiorMm: 100,
   },
-  railings: {
-    minHeightMm: 1000,
-    minResistanceKgPerM: 150,
-    midRail: true,
-    toeBoard: true,
+  pedestrianPassage: {
+    minWidthMm: 1000,
   },
-  lighting: {
-    recommendedLux: 150,
-    minimumLux: 60,
+  safetyPinResistanceN: 5000, // 5 kN per POLYPAL/NTP 852
+  basePlateContact: {
+    minContactPercent: 100,
+    groutRequired: true,
   },
-  verticalDeviation: {
-    maxRatio: 1 / 200, // of upright height
-  },
-  rearStops: {
-    minHeightMm: 125,
-  },
-  safetyFactor: {
-    minBreakageSafety: 1.8,
-  },
-  maxRackDimensions: {
-    maxWidthM: 4,
-    maxLoadPerBeamPairTn: 4.5,
-  },
-  deflectionLimits: {
-    metal: 1 / 200,
-    other: 1 / 150,
-  },
-  horizontalForces: {
-    ratio: 1 / 200, // of max load per shelf
-    manualMinKg: 5,
-    mechanicalMinKg: 35,
+  concreteBearingCapacity: {
+    formula: 'fj = 2.5 * fck / 1.5',
+    gammaM: 1.5,
   },
 } as const
 
 /**
- * Validates aisle width per NTP requirements.
+ * Manufacturer specifications from compendium
  */
-export function validateAisleWidth(
-  aisleWidthMm: number,
-  vehicleWidthMm: number,
-  direction: 'one-way' | 'two-way' = 'one-way',
-): { valid: boolean; issues: string[] } {
-  const issues: string[] = []
-  const req = NTP_SAFETY_REQUIREMENTS.aisleWidth
-  
-  if (direction === 'one-way') {
-    const minWidth = vehicleWidthMm + req.oneWay.vehiclePlusM * 1000
-    if (aisleWidthMm < minWidth) {
-      issues.push(`Pasillo de sentido único debe ser al menos ${minWidth} mm (vehículo + 1 m)`)
-    }
-  } else {
-    const minWidth = vehicleWidthMm + req.twoWay.vehiclePlusM * 1000
-    if (aisleWidthMm < minWidth) {
-      issues.push(`Pasillo de doble sentido debe ser al menos ${minWidth} mm (vehículo + 1.40 m)`)
-    }
-  }
-  
-  if (aisleWidthMm < req.oneWay.minMm) {
-    issues.push(`Anchura mínima de pasillo: ${req.oneWay.minMm} mm`)
-  }
-  
-  return { valid: issues.length === 0, issues }
-}
-
-/**
- * Validates protector requirements per NTP.
- */
-export function validateProtector(
-  heightMm: number,
-  energyAbsorptionKgM: number,
-): { valid: boolean; issues: string[] } {
-  const issues: string[] = []
-  const req = NTP_SAFETY_REQUIREMENTS.protectors
-  
-  if (heightMm < req.minHeightMm) {
-    issues.push(`Protector debe tener al menos ${req.minHeightMm} mm de altura`)
-  }
-  if (energyAbsorptionKgM < req.minEnergyAbsorptionKgM) {
-    issues.push(`Protector debe absorber al menos ${req.minEnergyAbsorptionKgM} kg·m de energía`)
-  }
-  
-  return { valid: issues.length === 0, issues }
-}
+export const MANUFACTURER_SPECS = {
+  POLYPAL: {
+    uprights: ['MX 83', 'MX 89', 'MX 110'],
+    beams: ['M320', 'M520', 'M525', 'M52R', 'M53R'],
+    steelThicknessMm: [2, 2.5, 3],
+    connectionType: 'bulon-cilindrico-remachado',
+    safetyPinResistanceN: 5000,
+    beamType: 'tubo-continuo-fleje-unico',
+  },
+  RECORD: {
+    process: 'perfilado-en-frio-continuo',
+    surfaceTreatment: 'fosfatado-pintura-polvo-horno',
+    warrantyVoidConditions: [
+      'Modificar numero de largueros o niveles',
+      'Alterar perfiles o espesores',
+      'Modificar cotas de elevacion',
+      'Suprimir o adicionar niveles',
+      'Manipular o cortar componentes',
+    ],
+  },
+  MECALUX: {
+    qualityCertification: 'ISO 9001',
+    systems: ['APR', 'Drive-in', 'Movirack', 'Pallet Shuttle', 'Push-back', 'Autoportante'],
+  },
+} as const
