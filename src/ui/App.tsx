@@ -36,7 +36,7 @@ export default function App() {
 
   const selected = project.entities.find(entity => entity.id === selectedId) ?? null
   const selectedPart = selected?.type === 'rackSystem' ? selected.parts.find(part => part.id === selectedPartId) ?? null : null
-  const visibleEntities = project.entities.filter(entity => project.layers.find(layer => layer.id === entity.layerId)?.visible !== false)
+  const visibleEntities = project.entities.filter(entity => project.layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => project.layers.findIndex(layer => layer.id === b.layerId) - project.layers.findIndex(layer => layer.id === a.layerId))
   const activeRack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem')
   const isLayerLocked = (layerId: string) => project.layers.find(layer => layer.id === layerId)?.locked === true
 
@@ -437,7 +437,7 @@ export default function App() {
         <p className="hint">El conjunto se inserta en el origen. Planta, alzado y perfil se generan desde un mismo modelo.</p>
         <h3>Herramientas</h3>
         {([['Navegación', ['select']], ['Anotación', ['dimension','angularDimension','dimensionChain']], ['Edificio', ['column','wall','door','zone']], ['Estantería', ['rackBay','rackFrame']], ['Componentes', ['rackBeam','rackDiagonal','rackHorizontal','rackBasePlate','rackAnchor','rackProtector']]] as const).map(([group, keys]) => <details className="tool-group" key={group} open={group === 'Navegación' || group === 'Estantería'}><summary>{group}</summary><div className="tool-group-items">{keys.map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}</div></details>)}
-        <p className="hint">Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano. Las posiciones se ajustan a una retícula de 100 mm.</p>
+        <p className="hint">{tool === 'dimension' ? 'Cota lineal: marca dos puntos. Esc cancela el punto inicial.' : tool === 'angularDimension' ? 'Cota angular: marca el primer brazo, el vértice y el segundo brazo.' : tool === 'dimensionChain' ? 'Cadena: marca los puntos consecutivos y pulsa Enter para terminar; Esc cancela.' : 'Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano.'} Las posiciones se ajustan a una retícula de 100 mm.</p>
         <label className="check"><input type="checkbox" checked={snapEnabled} onChange={event => setSnapEnabled(event.target.checked)}/> Ajustar a retícula (100 mm)</label>
         <h3>Vista</h3>
         <label className="field-label">Zoom · {Math.round(scale * 1000) / 10}%</label>
