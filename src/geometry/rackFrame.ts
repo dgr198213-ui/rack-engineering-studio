@@ -10,7 +10,6 @@ export function createFrameBracing(depthMm: number, heightMm: number, uprightWid
   if (![depthMm, heightMm, uprightWidthMm, diagonals].every(Number.isFinite) ||
       depthMm <= 2 * uprightWidthMm || heightMm <= 0 || uprightWidthMm <= 0 ||
       diagonals < 1 || !Number.isInteger(diagonals)) return []
-  const clearDepth = depthMm - 2 * uprightWidthMm
   const pitch = heightMm / diagonals
   const near = uprightWidthMm
   const far = depthMm - uprightWidthMm
