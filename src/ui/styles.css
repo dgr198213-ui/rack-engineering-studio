@@ -157,3 +157,5 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
 .dimension-editor{margin:10px 0;padding:10px;border:1px solid #fcd9a5;border-radius:6px;background:#fffbeb}
 .dimension-editor h4{margin:0 0 8px;font-size:11px;color:#92400e}
 .dimension-editor .field-label{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+
+.actions .btn:disabled{opacity:.35;cursor:not-allowed}
