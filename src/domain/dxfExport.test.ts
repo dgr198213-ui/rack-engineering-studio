@@ -10,7 +10,8 @@ describe('DXF export', () => {
       { id:'zone-1', name:'Zone', layerId:'zones', type:'zone', bounds:{x:100,y:200,width:3000,height:2000}, purpose:'Storage' },
     )
     const dxf = projectToDxf(project)
-    expect(dxf).toContain('$ACADVER\n1\nAC1015')\n    expect(dxf).toContain('$INSUNITS\n70\n4')
+    expect(dxf).toContain('$ACADVER\n1\nAC1015')
+    expect(dxf).toContain('$INSUNITS\n70\n4')
     expect(dxf).toContain('LAYER\n70\n4')
     expect(dxf).toContain('LINE')
     expect(dxf).toContain('Edificio')
