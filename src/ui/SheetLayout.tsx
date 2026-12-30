@@ -8,7 +8,9 @@ type Box = { x: number; y: number; width: number; height: number }
 const paper: Record<string,{w:number;h:number}> = { A1:{w:841,h:594}, A2:{w:594,h:420}, A3:{w:420,h:297}, A4:{w:297,h:210} }
 
 function entityBox(entity: Entity, view: View): Box | null {
-  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null\n  if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null\n  if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
+  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
+  if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null
+  if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
   if (entity.type === 'wall') return view === 'plan' ? {x:Math.min(entity.start.x,entity.end.x),y:Math.min(entity.start.y,entity.end.y),width:Math.max(1,Math.abs(entity.end.x-entity.start.x)),height:Math.max(1,Math.abs(entity.end.y-entity.start.y))} : null
   if (entity.type === 'rackSystem') {
     if(view==='plan') return entity.bounds
@@ -81,7 +83,9 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
     <svg viewBox={`${vbX} ${vbY} ${worldW} ${worldH}`} role="img" aria-label={title} preserveAspectRatio="xMidYMid meet">
       <g transform="scale(1,-1)">
         {entities.map(entity=>{
-          if(entity.type==='dimension') return view==='plan' ? dimension(entity) : null\n          if(entity.type==='angularDimension') return view==='plan' ? angular(entity) : null\n          if(entity.type==='dimensionChain') return view==='plan' ? chain(entity) : null
+          if(entity.type==='dimension') return view==='plan' ? dimension(entity) : null
+          if(entity.type==='angularDimension') return view==='plan' ? angular(entity) : null
+          if(entity.type==='dimensionChain') return view==='plan' ? chain(entity) : null
           if(entity.type==='rackSystem') return rack(entity)
           if(view!=='plan') return null
           if(entity.type==='wall') return <line key={entity.id} x1={entity.start.x} y1={entity.start.y} x2={entity.end.x} y2={entity.end.y} stroke="#263445" strokeWidth={Math.max(80,entity.thickness)}/>
