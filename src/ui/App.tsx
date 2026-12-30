@@ -6,6 +6,7 @@ import { createProject, type Entity, type Point, type Project, type RackSystem, 
 import { createConventionalRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
 import { validateConventionalRack } from '../domain/parametric'
 import { dimensionBounds, dimensionLength } from '../domain/dimensions'
+import { emptyProjectHistory, recordProjectChange, redoProjectChange, undoProjectChange } from '../domain/projectHistory'
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 
@@ -14,6 +15,7 @@ const snap = (value: number) => Math.round(value / 100) * 100
 
 export default function App() {
   const [project, setProject] = useState<Project>(() => createProject('Almacén nuevo'))
+  const [history, setHistory] = useState(emptyProjectHistory)
   const [tool, setTool] = useState<Tool>('select')
   const [view, setView] = useState<View>('plan')
   const [show3D, setShow3D] = useState(false)
@@ -53,8 +55,30 @@ export default function App() {
   function panCanvas(delta: Point) { setOrigin(current => ({ x: current.x - delta.x / scale, y: current.y + delta.y / scale })) }
   function zoomCanvas(factor: number, anchor: Point) { const canvas=document.querySelector('.drawing-canvas') as HTMLCanvasElement|null; if(!canvas)return; const h=canvas.getBoundingClientRect().height; const world={x:anchor.x/scale+origin.x,y:(h-anchor.y)/scale+origin.y}; const next=Math.max(.005,Math.min(.5,scale*factor)); setOrigin({x:world.x-anchor.x/next,y:world.y-(h-anchor.y)/next}); setScale(next) }
   function update(mutator: (current: Project) => Project) {
-    setProject(current => mutator({ ...current, updatedAt: new Date().toISOString() }))
+    const next = mutator({ ...project, updatedAt: new Date().toISOString() })
+    setHistory(current => recordProjectChange(current, project))
+    setProject(next)
     setStatus('Cambios sin exportar')
+  }
+
+  function undo() {
+    const result = undoProjectChange(history, project)
+    if (!result) return
+    const restored = { ...result.project, updatedAt: new Date().toISOString() }
+    setHistory(result.history)
+    setProject(restored); setProjectName(restored.name)
+    setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+    setStatus('Último cambio deshecho')
+  }
+
+  function redo() {
+    const result = redoProjectChange(history, project)
+    if (!result) return
+    const restored = { ...result.project, updatedAt: new Date().toISOString() }
+    setHistory(result.history)
+    setProject(restored); setProjectName(restored.name)
+    setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+    setStatus('Cambio rehecho')
   }
 
 
@@ -242,7 +266,7 @@ export default function App() {
     if (!file) return
     try {
       const imported = parseProject(await file.text())
-      setProject(imported); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+      setProject(imported); setHistory(emptyProjectHistory()); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
       setStatus(`Proyecto importado: ${imported.name}`)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo importar el archivo')
@@ -292,7 +316,7 @@ export default function App() {
   function newProject() {
     if (project.entities.length && !window.confirm('¿Crear un proyecto nuevo? Los cambios no exportados se perderán.')) return
     const next = createProject()
-    setProject(next); setProjectName(next.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Proyecto nuevo')
+    setProject(next); setHistory(emptyProjectHistory()); setProjectName(next.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Proyecto nuevo')
   }
 
   function updateBounds(key: 'x' | 'y' | 'width' | 'height', value: number) {
@@ -304,6 +328,8 @@ export default function App() {
     <header>
       <div className="brand"><b>RES</b><div><small>RACK ENGINEERING STUDIO</small><p>Diseño geométrico de instalaciones de almacenamiento</p></div></div>
       <div className="actions">
+        <button className="btn muted" onClick={undo} disabled={!history.past.length} title="Deshacer último cambio">↶ Deshacer</button>
+        <button className="btn muted" onClick={redo} disabled={!history.future.length} title="Rehacer cambio">↷ Rehacer</button>
         <button className="btn muted" onClick={newProject}>Nuevo</button>
         <button className="btn muted" onClick={() => fileRef.current?.click()}>Abrir JSON</button>
         <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={event => void importProject(event.target.files?.[0])}/>
