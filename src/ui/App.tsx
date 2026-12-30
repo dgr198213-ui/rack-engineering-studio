@@ -5,7 +5,8 @@ import Rack3DView from './Rack3DView'
 import { createProject, type AngularDimension, type DimensionChain, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
 import { createConventionalRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
 import { validateConventionalRack } from '../domain/parametric'
-import { angularDimensionSweep, dimensionBounds, dimensionLength } from '../domain/dimensions'\nimport { projectToDxf } from '../domain/dxfExport'
+import { angularDimensionSweep, dimensionBounds, dimensionLength } from '../domain/dimensions'
+import { projectToDxf } from '../domain/dxfExport'
 import { emptyProjectHistory, recordProjectChange, redoProjectChange, undoProjectChange } from '../domain/projectHistory'
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
 import { parseProject, serializeProject } from '../persistence/projectJson'
@@ -279,7 +280,9 @@ export default function App() {
     const selected = new Set(ids)
     update(current => ({ ...current, entities: current.entities.map(entity => {
       if (!selected.has(entity.id) || current.layers.find(layer => layer.id === entity.layerId)?.locked) return entity
-      if (entity.type === 'wall' || entity.type === 'dimension') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }\n      if (entity.type === 'angularDimension') return { ...entity, vertex:{x:entity.vertex.x+delta.x,y:entity.vertex.y+delta.y}, start:{x:entity.start.x+delta.x,y:entity.start.y+delta.y}, end:{x:entity.end.x+delta.x,y:entity.end.y+delta.y} }\n      if (entity.type === 'dimensionChain') return { ...entity, points:entity.points.map(point=>({x:point.x+delta.x,y:point.y+delta.y})) }
+      if (entity.type === 'wall' || entity.type === 'dimension') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }
+      if (entity.type === 'angularDimension') return { ...entity, vertex:{x:entity.vertex.x+delta.x,y:entity.vertex.y+delta.y}, start:{x:entity.start.x+delta.x,y:entity.start.y+delta.y}, end:{x:entity.end.x+delta.x,y:entity.end.y+delta.y} }
+      if (entity.type === 'dimensionChain') return { ...entity, points:entity.points.map(point=>({x:point.x+delta.x,y:point.y+delta.y})) }
       return { ...entity, bounds: { ...entity.bounds, x: entity.bounds.x + delta.x, y: entity.bounds.y + delta.y } }
     }) }), !moveTransactionRef.current)
   }
@@ -334,7 +337,9 @@ export default function App() {
     if (!originals.length) { setStatus('No hay elementos editables en la selección: sus capas están bloqueadas.'); return }
     const copies = originals.map(entity => {
       const id = crypto.randomUUID()
-      if (entity.type === 'wall' || entity.type === 'dimension') return { ...entity, id, name: entity.name + ' · copia', start: { x: entity.start.x + 1000, y: entity.start.y + 1000 }, end: { x: entity.end.x + 1000, y: entity.end.y + 1000 } }\n      if (entity.type === 'angularDimension') return { ...entity, id, name:entity.name+' · copia', vertex:{x:entity.vertex.x+1000,y:entity.vertex.y+1000}, start:{x:entity.start.x+1000,y:entity.start.y+1000}, end:{x:entity.end.x+1000,y:entity.end.y+1000} }\n      if (entity.type === 'dimensionChain') return { ...entity, id, name:entity.name+' · copia', points:entity.points.map(point=>({x:point.x+1000,y:point.y+1000})) }
+      if (entity.type === 'wall' || entity.type === 'dimension') return { ...entity, id, name: entity.name + ' · copia', start: { x: entity.start.x + 1000, y: entity.start.y + 1000 }, end: { x: entity.end.x + 1000, y: entity.end.y + 1000 } }
+      if (entity.type === 'angularDimension') return { ...entity, id, name:entity.name+' · copia', vertex:{x:entity.vertex.x+1000,y:entity.vertex.y+1000}, start:{x:entity.start.x+1000,y:entity.start.y+1000}, end:{x:entity.end.x+1000,y:entity.end.y+1000} }
+      if (entity.type === 'dimensionChain') return { ...entity, id, name:entity.name+' · copia', points:entity.points.map(point=>({x:point.x+1000,y:point.y+1000})) }
       if (entity.type === 'rackSystem') return regenerateRackSystem({ ...entity, id, name: entity.name + ' · copia', bounds: { ...entity.bounds, x: entity.bounds.x + 1000, y: entity.bounds.y + 1000 } })
       return { ...entity, id, name: entity.name + ' · copia', bounds: { ...entity.bounds, x: entity.bounds.x + 1000, y: entity.bounds.y + 1000 } }
     })
