@@ -45,6 +45,14 @@ describe('conventional rack parametric definition', () => {
     expect(rack.parts.filter(part => part.kind === 'connector')).toHaveLength(beams.length * 2)
     expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
     expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)
+    const frontBeam = beams.find(part => part.name.endsWith('frente'))!
+    const rearBeam = beams.find(part => part.name.endsWith('fondo'))!
+    expect(frontBeam.y).toBe(1005)
+    expect(rearBeam.y).toBe(-5)
+    const frontConnector = rack.parts.find(part => part.kind === 'connector' && part.name.includes('frente'))!
+    const rearConnector = rack.parts.find(part => part.kind === 'connector' && part.name.includes('fondo'))!
+    expect(frontConnector.y).toBe(1020)
+    expect(rearConnector.y).toBe(10)
     for (const beam of beams) {
       expect(beam.connections).toHaveLength(2)
       expect(beam.connections?.map(connection => connection.role)).toEqual(['beam-end-left', 'beam-end-right'])
