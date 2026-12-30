@@ -1,4 +1,5 @@
 import type { Project } from '../domain/model'
+import { regenerateRackSystem } from '../domain/rackSystem'
 
 export function serializeProject(project: Project): string {
   return JSON.stringify(project, null, 2)
@@ -49,7 +50,7 @@ export function parseProject(raw: string): Project {
     if (item.type === 'dimensionChain' && (!Array.isArray(item.points) || item.points.length < 2 || !item.points.every(validPoint) || !isFiniteNumber(item.offsetMm))) {
       throw new Error('La cadena de cotas contiene puntos o desfase no válidos.')
     }
-    if (item.type === 'rackSystem' && (!Array.isArray(item.parts) || item.parts.length === 0 || !item.parts.every((part: unknown) => { if (!part || typeof part !== 'object') return false; const p = part as Record<string, unknown>; return typeof p.id === 'string' && typeof p.name === 'string' && (p.semanticKey === undefined || typeof p.semanticKey === 'string') && ['upright','beam','diagonal','horizontal','basePlate','anchor','protector','pallet'].includes(String(p.kind)) && ['x','y','z','width','depth','height'].every(k => isFiniteNumber(p[k])) && (p.width as number) > 0 && (p.depth as number) > 0 && (p.height as number) > 0 }) || !validBounds(item.bounds) || !isFiniteNumber(item.bayCount) || !Number.isInteger(item.bayCount) || item.bayCount < 1 || !isFiniteNumber(item.bayWidthMm) || item.bayWidthMm <= 0 || !isFiniteNumber(item.depthMm) || item.depthMm <= 0 || !isFiniteNumber(item.heightMm) || item.heightMm <= 0 || !isFiniteNumber(item.levels) || !Number.isInteger(item.levels) || item.levels < 1 || !isFiniteNumber(item.palletsPerLevel) || !Number.isInteger(item.palletsPerLevel) || item.palletsPerLevel < 1 || !isFiniteNumber(item.palletWidthMm) || item.palletWidthMm <= 0 || !isFiniteNumber(item.palletDepthMm) || item.palletDepthMm <= 0 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1 || typeof item.includeAnchors !== 'boolean' || typeof item.includeProtectors !== 'boolean')) { throw new Error('El sistema convencional contiene dimensiones o parámetros no válidos.') }
+    if (item.type === 'rackSystem' && (!Array.isArray(item.parts) || item.parts.length === 0 || !item.parts.every((part: unknown) => { if (!part || typeof part !== 'object') return false; const p = part as Record<string, unknown>; return typeof p.id === 'string' && typeof p.name === 'string' && (p.semanticKey === undefined || typeof p.semanticKey === 'string') && ['upright','beam','diagonal','horizontal','basePlate','anchor','protector','pallet','connector','connectorHook','lockingPin'].includes(String(p.kind)) && ['x','y','z','width','depth','height'].every(k => isFiniteNumber(p[k])) && (p.width as number) > 0 && (p.depth as number) > 0 && (p.height as number) > 0 }) || !validBounds(item.bounds) || !isFiniteNumber(item.bayCount) || !Number.isInteger(item.bayCount) || item.bayCount < 1 || !isFiniteNumber(item.bayWidthMm) || item.bayWidthMm <= 0 || !isFiniteNumber(item.depthMm) || item.depthMm <= 0 || !isFiniteNumber(item.heightMm) || item.heightMm <= 0 || !isFiniteNumber(item.levels) || !Number.isInteger(item.levels) || item.levels < 1 || !isFiniteNumber(item.palletsPerLevel) || !Number.isInteger(item.palletsPerLevel) || item.palletsPerLevel < 1 || !isFiniteNumber(item.palletWidthMm) || item.palletWidthMm <= 0 || !isFiniteNumber(item.palletDepthMm) || item.palletDepthMm <= 0 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1 || typeof item.includeAnchors !== 'boolean' || typeof item.includeProtectors !== 'boolean')) { throw new Error('El sistema convencional contiene dimensiones o parámetros no válidos.') }
     if (item.type === 'rackSystem') {
       if (item.partOverrides !== undefined && (!Array.isArray(item.partOverrides) || !item.partOverrides.every((entry: unknown) => {
         if (!entry || typeof entry !== 'object') return false
@@ -78,5 +79,13 @@ export function parseProject(raw: string): Project {
   if (!project.layers.some(layer => layer.id === 'annotations')) {
     project.layers.push({ id: 'annotations', name: 'Cotas', visible: true, locked: false })
   }
+  // Rebuild generated rack members on import so legacy projects gain the current bracing,
+  // section previews and connector assemblies while retaining explicit overrides/suppressions.
+  project.entities = project.entities.map(entity => {
+    if (entity.type !== 'rackSystem') return entity
+    const hasConnectors = entity.parts.some(part => part.kind === 'connector')
+    const missingSection = entity.parts.some(part => ['upright', 'beam', 'diagonal', 'horizontal'].includes(part.kind) && !part.sectionProfile)
+    return !hasConnectors || missingSection ? regenerateRackSystem(entity) : entity
+  })
   return project as Project
 }

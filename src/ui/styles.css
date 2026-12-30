@@ -179,3 +179,6 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
 .catalog-component-meta dt{font-weight:650;overflow-wrap:anywhere}
 .catalog-component-meta dd{margin:2px 0 0;overflow-wrap:anywhere}
 .catalog-component-meta p{margin:3px 0;line-height:1.4}
+
+.section-profile-preview-wrap{display:flex;align-items:center;gap:12px;margin:10px 0;padding:8px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;color:#475569;font-size:11px}
+.section-profile-preview{width:110px;height:78px;overflow:visible;flex:0 0 auto}

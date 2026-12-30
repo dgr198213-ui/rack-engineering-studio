@@ -27,6 +27,22 @@ describe('RES project persistence', () => {
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
+  it('migrates legacy conventional racks to connector assemblies without shifting their origin', () => {
+    const project = createProject('Legacy rack geometry')
+    const rack = createConventionalRack({ x: 1000, y: 2000, bayCount: 1, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 3, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: false }, 'legacy-rack')
+    const legacy = { ...rack, parts: rack.parts.filter(part => !['connector','connectorHook','lockingPin'].includes(part.kind)).map(({ sectionProfile, connections, ...part }) => part) }
+    project.entities.push(legacy)
+    const imported = parseProject(serializeProject(project))
+    const migrated = imported.entities.find(entity => entity.type === 'rackSystem')
+    expect(migrated?.type).toBe('rackSystem')
+    if (migrated?.type !== 'rackSystem') return
+    expect(migrated.bounds.x).toBe(rack.bounds.x)
+    expect(migrated.bounds.y).toBe(rack.bounds.y)
+    expect(migrated.parts.some(part => part.kind === 'connector')).toBe(true)
+    expect(migrated.parts.some(part => part.kind === 'connectorHook')).toBe(true)
+    expect(migrated.parts.some(part => part.kind === 'lockingPin')).toBe(true)
+    expect(migrated.parts.find(part => part.kind === 'upright')?.sectionProfile?.shape).toBe('c-channel')
+  })
   it('adds the annotation layer when importing a legacy project without it', () => {
     const project = createProject('Legacy project')
     project.layers = project.layers.filter(layer => layer.id !== 'annotations')

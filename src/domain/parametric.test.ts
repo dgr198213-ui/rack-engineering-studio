@@ -37,19 +37,31 @@ describe('conventional rack parametric definition', () => {
     expect(quantities.byKind.beam).toBe(24)
     expect(quantities.byKind.pallet).toBe(24)
   })
-  it('links every beam end to its supporting upright without assuming connector geometry', () => {
+  it('links beam ends through generic connector plates, hook tabs and locking pins', () => {
     const rack = createConventionalRack(validInput, 'rack-connections')
     const beams = rack.parts.filter(part => part.kind === 'beam')
     const partIds = new Set(rack.parts.map(part => part.id))
     expect(beams).toHaveLength(validInput.bayCount * validInput.levels * 2)
+    expect(rack.parts.filter(part => part.kind === 'connector')).toHaveLength(beams.length * 2)
+    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
+    expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)
+    const frontBeam = beams.find(part => part.name.endsWith('frente'))!
+    const rearBeam = beams.find(part => part.name.endsWith('fondo'))!
+    expect(frontBeam.y).toBe(1005)
+    expect(rearBeam.y).toBe(-5)
+    const frontConnector = rack.parts.find(part => part.kind === 'connector' && part.name.includes('frente'))!
+    const rearConnector = rack.parts.find(part => part.kind === 'connector' && part.name.includes('fondo'))!
+    expect(frontConnector.y).toBe(1020)
+    expect(rearConnector.y).toBe(10)
     for (const beam of beams) {
       expect(beam.connections).toHaveLength(2)
       expect(beam.connections?.map(connection => connection.role)).toEqual(['beam-end-left', 'beam-end-right'])
+      expect(beam.connections?.every(connection => connection.family === 'generic-beam-connector' && rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'connector')).toBe(true)
       expect(beam.connections?.every(connection =>
-        connection.family === 'generic-beam-to-upright' &&
+        connection.family === 'generic-beam-connector' &&
         connection.manufacturerDetail === 'unspecified' &&
         partIds.has(connection.targetPartId) &&
-        rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'upright',
+        rack.parts.find(part => part.id === connection.targetPartId)?.kind === 'connector',
       )).toBe(true)
     }
   })
@@ -69,7 +81,8 @@ describe('conventional rack parametric definition', () => {
     expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
     expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z !== part.axis.end.z)).toBe(true)
     expect(diagonals[0].axis?.start.z).toBeLessThan(diagonals[0].axis?.end.z ?? 0)
-    expect(diagonals[1].axis?.start.z).toBeGreaterThan(diagonals[1].axis?.end.z ?? 0)
+    expect(diagonals[1].axis?.start.z).toBeLessThan(diagonals[1].axis?.end.z ?? 0)
+    expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)
   })
 
 })

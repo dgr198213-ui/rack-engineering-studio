@@ -9,6 +9,9 @@ const KIND_LABELS: Record<RackPart['kind'], string> = {
   anchor: 'Anclaje',
   protector: 'Protector',
   pallet: 'Palé',
+  connector: 'Conector de larguero (genérico)',
+  lockingPin: 'Seguro de larguero (genérico)',
+  connectorHook: 'Garra de conector (genérica)',
 }
 
 const csvCell = (value: string | number) => {

@@ -287,10 +287,10 @@ function makeCylinderMesh(center: Vec3, radius: number, height: number, segments
 }
 
 function makeEnvelopeMesh(part: RackPart): {mesh:SolidMesh3D;source:'box-envelope'|'cylinder-envelope'} | undefined {
-  if(part.kind==='basePlate'||part.kind==='protector'||part.kind==='pallet'){
+  if(part.kind==='basePlate'||part.kind==='protector'||part.kind==='pallet'||part.kind==='connector'||part.kind==='connectorHook'){
     return {mesh:makeBoxMesh({x:part.x,y:part.y,z:part.z},{x:part.width,y:part.depth,z:part.height}),source:'box-envelope'}
   }
-  if(part.kind==='anchor'){
+  if(part.kind==='anchor'||part.kind==='lockingPin'){
     return {mesh:makeCylinderMesh(
       {x:part.x+part.width/2,y:part.y+part.depth/2,z:part.z},
       Math.min(part.width,part.depth)/2,

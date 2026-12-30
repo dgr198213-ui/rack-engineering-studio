@@ -63,6 +63,14 @@ describe('rack parametric overrides', () => {
     expect(regenerated.parts.some(part => part.semanticKey === key)).toBe(false)
   })
 
+  it('regenerates a rack without shifting its stored origin', () => {
+    const rack = createConventionalRack(input, 'rack-origin')
+    const regenerated = regenerateRackSystem(rack)
+    expect(regenerated.bounds.x).toBe(rack.bounds.x)
+    expect(regenerated.bounds.y).toBe(rack.bounds.y)
+    expect(regenerated.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x).toBe(rack.parts.find(part => part.semanticKey === 'frame:1:upright:front')?.x)
+  })
+
   it('migrates legacy manual edits when the generated part name still matches', () => {
     const rack = createConventionalRack(input, 'rack-1')
     const original = rack.parts.find(part => part.semanticKey === 'bay:1:level:1:beam:front')!
@@ -81,13 +89,19 @@ describe('rack parametric overrides', () => {
     expect(diagonals).toHaveLength((input.bayCount + 1) * input.bracePanels)
     expect(beams).toHaveLength(input.bayCount * input.levels * 2)
     expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
-    expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z !== part.axis.end.z)).toBe(true)
+    expect(diagonals.every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)
+    expect(rack.parts.filter(part => part.kind === 'upright').every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)
+    expect(rack.parts.filter(part => part.kind === 'beam').every(part => part.sectionProfile?.shape === 'rectangular-hollow')).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z < part.axis.end.z)).toBe(true)
+    expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)
+    expect(diagonals[0].axis?.end.z).toBe(diagonals[1].axis?.start.z)
   })
 
   it('creates upper and lower horizontal ties for every frame', () => {
     const rack = createConventionalRack(input, 'rack-frame-ties')
     const ties = rack.parts.filter(part => part.kind === 'horizontal')
     expect(ties).toHaveLength((input.bayCount + 1) * 2)
+    expect(ties.every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)
     expect(ties.every(part => part.axis && part.axis.start.x === part.axis.end.x && part.axis.start.y !== part.axis.end.y && part.axis.start.z === part.axis.end.z)).toBe(true)
   })
 
