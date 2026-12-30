@@ -81,13 +81,13 @@ describe('rack parametric overrides', () => {
     expect(diagonals).toHaveLength((input.bayCount + 1) * input.bracePanels)
     expect(beams).toHaveLength(input.bayCount * input.levels * 2)
     expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
-    expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z !== part.axis.end.z)).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z < part.axis.end.z)).toBe(true)\n    expect(diagonals[0].axis?.end.y).toBe(diagonals[1].axis?.start.y)\n    expect(diagonals[0].axis?.end.z).toBe(diagonals[1].axis?.start.z)
   })
 
   it('creates upper and lower horizontal ties for every frame', () => {
     const rack = createConventionalRack(input, 'rack-frame-ties')
     const ties = rack.parts.filter(part => part.kind === 'horizontal')
-    expect(ties).toHaveLength((input.bayCount + 1) * 2)
+    expect(ties).toHaveLength((input.bayCount + 1) * 2)\n    expect(ties.every(part => part.sectionProfile?.shape === 'c-channel')).toBe(true)
     expect(ties.every(part => part.axis && part.axis.start.x === part.axis.end.x && part.axis.start.y !== part.axis.end.y && part.axis.start.z === part.axis.end.z)).toBe(true)
   })
 
