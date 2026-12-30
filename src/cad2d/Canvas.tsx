@@ -10,7 +10,7 @@ type Props = {
   selectedIds: string[]; onSelectMany: (ids: string[]) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
-  onMove: (id: string, delta: Point) => void; onMoveMany: (ids: string[], delta: Point) => void
+  onMoveMany: (ids: string[], delta: Point) => void
 }
 
 function projectedBounds(entity: Entity, view: View): Rect | null {
@@ -85,7 +85,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onSelect, onSelectPart, onMove, onMoveMany, onPan, onZoom }: Props) {
+export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onSelect, onSelectPart, onMoveMany, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
