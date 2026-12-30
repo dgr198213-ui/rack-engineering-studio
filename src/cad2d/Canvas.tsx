@@ -25,7 +25,7 @@ function projectedBounds(entity: Entity, view: View): Rect | null {
 }
 function belongsToProfileFrame(part: RackSystem['parts'][number], frameIndex: number) {
  const frame = frameIndex + 1
- return part.name.startsWith('Montante ' + frame + ' ') || part.name.startsWith('Placa base ' + frame + ' ') || part.name.startsWith('Anclaje ' + frame + ' ') || part.name.startsWith('Diagonal bastidor ' + frame + ' ') || part.name.startsWith('Travesaño bastidor ' + frame + ' ') || part.name.startsWith('Conector bastidor ' + frame + ' ') || part.name.startsWith('Seguro larguero bastidor ' + frame + ' ') || part.name === 'Protector ' + frame
+ return part.name.startsWith('Montante ' + frame + ' ') || part.name.startsWith('Placa base ' + frame + ' ') || part.name.startsWith('Anclaje ' + frame + ' ') || part.name.startsWith('Diagonal bastidor ' + frame + ' ') || part.name.startsWith('Travesaño bastidor ' + frame + ' ') || part.name.startsWith('Conector bastidor ' + frame + ' ') || part.name.startsWith('Garra conector bastidor ' + frame + ' ') || part.name.startsWith('Seguro larguero bastidor ' + frame + ' ') || part.name === 'Protector ' + frame
 }
 function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null, profileFrameIndex: number) {
  const color=selected?'#0d9488':'#334155'
@@ -34,7 +34,7 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
  ctx.save();ctx.strokeStyle=selected?'#0d9488':'#1d4ed8';ctx.lineWidth=1.5;ctx.fillStyle=selected?'rgba(13,148,136,.08)':'rgba(29,78,216,.05)'
  if(view==='plan'){
   const b=system.bounds;const a=point({x:b.x,y:b.y+b.height}),z=point({x:b.x+b.width,y:b.y});ctx.fillRect(a.x,a.y,z.x-a.x,z.y-a.y);ctx.strokeRect(a.x,a.y,z.x-a.x,z.y-a.y)
-  for(const p of [...system.parts].sort((a,b)=>Number(a.kind==='beam')-Number(b.kind==='beam'))){const x=b.x+p.x,y=b.y+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='protector'||p.kind==='beam'||p.kind==='pallet'||p.kind==='connector'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':color;rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)}}
+  for(const p of [...system.parts].sort((a,b)=>Number(a.kind==='beam')-Number(b.kind==='beam'))){const x=b.x+p.x,y=b.y+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='protector'||p.kind==='beam'||p.kind==='pallet'||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':color;rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)}}
  }else if(view==='elevation'){
   const x0=system.bounds.x;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.bayCount*system.bayWidthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
   for(const p of [...system.parts].sort((a,b)=>Number(a.kind==='beam')-Number(b.kind==='beam'))){const x=x0+p.x;if(p.kind==='upright'||p.kind==='beam'||p.kind==='pallet'||p.kind==='protector'||p.kind==='connector'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}}
@@ -120,7 +120,7 @@ function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,pr
    let x=0,y=0,w=0,h=0
    if(view==='plan'){if(part.kind==='diagonal'||part.kind==='horizontal')continue;x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth}
    else if(view==='elevation'){
-    if(!['upright','beam','pallet','protector','connector','lockingPin'].includes(part.kind)) continue
+    if(!['upright','beam','pallet','protector','connector','connectorHook','lockingPin'].includes(part.kind)) continue
     x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
    } else {
     if(!belongsToProfileFrame(part,profileFrameIndex)||!['upright','basePlate','anchor','diagonal','horizontal','protector','connector','lockingPin'].includes(part.kind)) continue
