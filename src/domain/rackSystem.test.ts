@@ -74,14 +74,21 @@ describe('rack parametric overrides', () => {
     expect(regenerated.partOverrides?.some(override => override.semanticKey === original.semanticKey)).toBe(true)
   })
 
-  it('generates plan bracing at a constant elevation and retains real beam members', () => {
+  it('generates vertical frame zigzag bracing and retains real beam members', () => {
     const rack = createConventionalRack(input, 'rack-plan-bracing')
     const diagonals = rack.parts.filter(part => part.kind === 'diagonal')
     const beams = rack.parts.filter(part => part.kind === 'beam')
-    expect(diagonals).toHaveLength(input.bracePanels)
+    expect(diagonals).toHaveLength((input.bayCount + 1) * input.bracePanels)
     expect(beams).toHaveLength(input.bayCount * input.levels * 2)
-    expect(diagonals.every(part => part.axis && part.axis.start.z === part.axis.end.z)).toBe(true)
-    expect(diagonals.every(part => part.axis && part.axis.start.x !== part.axis.end.x && part.axis.start.y !== part.axis.end.y)).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.y !== part.axis.end.y && part.axis.start.z !== part.axis.end.z)).toBe(true)
+  })
+
+  it('creates upper and lower horizontal ties for every frame', () => {
+    const rack = createConventionalRack(input, 'rack-frame-ties')
+    const ties = rack.parts.filter(part => part.kind === 'horizontal')
+    expect(ties).toHaveLength((input.bayCount + 1) * 2)
+    expect(ties.every(part => part.axis && part.axis.start.x === part.axis.end.x && part.axis.start.y !== part.axis.end.y && part.axis.start.z === part.axis.end.z)).toBe(true)
   })
 
 })
