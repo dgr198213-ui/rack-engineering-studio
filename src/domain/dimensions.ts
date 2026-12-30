@@ -26,5 +26,6 @@ export function dimensionBounds(dimension: Dimension): Rect {
 }
 
 export function dimensionLabel(dimension: Dimension): string {
-  return dimension.label?.trim() || `${Math.round(dimensionLength(dimension)).toLocaleString('es-ES')} mm`
+  const formatted = Math.round(dimensionLength(dimension)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return dimension.label?.trim() || `${formatted} mm`
 }
