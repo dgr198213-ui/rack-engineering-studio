@@ -264,7 +264,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     return screenToWorld({ x: event.clientX - bounds.left, y: event.clientY - bounds.top }, { origin, scale }, bounds.height)
   }
   function place(event: MouseEvent<HTMLCanvasElement>) {
-    if (tool !== 'select' && tool !== 'dimension' && view === 'plan') onPlace(worldPoint(event))
+    if (tool !== 'select' && tool !== 'dimension' && tool !== 'angularDimension' && tool !== 'dimensionChain' && view === 'plan') onPlace(worldPoint(event))
   }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
