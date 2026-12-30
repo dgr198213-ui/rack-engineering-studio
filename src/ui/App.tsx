@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
+import { findObjectSnap } from '../cad2d/objectSnap'
 import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
 import { createProject, type AngularDimension, type DimensionChain, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
@@ -39,6 +40,11 @@ export default function App() {
   const visibleEntities = project.entities.filter(entity => project.layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => project.layers.findIndex(layer => layer.id === b.layerId) - project.layers.findIndex(layer => layer.id === a.layerId))
   const activeRack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem')
   const isLayerLocked = (layerId: string) => project.layers.find(layer => layer.id === layerId)?.locked === true
+  const resolveSnap = (point: Point): Point => {
+    if (!snapEnabled) return point
+    const objectSnap = findObjectSnap(visibleEntities, point, 10 / Math.max(scale, 0.001))
+    return objectSnap?.point ?? { x: snap(point.x), y: snap(point.y) }
+  }
 
   function moveLayer(id: string, direction: -1 | 1) {
     update(current => {
@@ -146,8 +152,8 @@ export default function App() {
 
   function createDimension(start: Point, end: Point) {
     if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta. Actívala y desbloquéala para crear cotas.'); return }
-    const first = snapEnabled ? { x: snap(start.x), y: snap(start.y) } : start
-    const second = snapEnabled ? { x: snap(end.x), y: snap(end.y) } : end
+    const first = resolveSnap(start)
+    const second = resolveSnap(end)
     const length = dimensionLength({ id: 'preview', name: 'Cota', layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 })
     if (length < 1) { setStatus('La cota necesita dos puntos distintos.'); return }
     const id = crypto.randomUUID()
@@ -159,7 +165,7 @@ export default function App() {
 
   function createAngularDimension(vertex: Point, start: Point, end: Point) {
     if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta.'); return }
-    const snapPoint = (point: Point) => snapEnabled ? { x: snap(point.x), y: snap(point.y) } : point
+    const snapPoint = resolveSnap
     const v = snapPoint(vertex), a = snapPoint(start), b = snapPoint(end)
     const lenA = Math.hypot(a.x-v.x,a.y-v.y), lenB = Math.hypot(b.x-v.x,b.y-v.y)
     if (lenA < 1 || lenB < 1) { setStatus('La cota angular necesita dos brazos no nulos.'); return }
@@ -175,7 +181,7 @@ export default function App() {
 
   function createDimensionChain(points: Point[]) {
     if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta.'); return }
-    const vertices = points.map(point => snapEnabled ? { x:snap(point.x), y:snap(point.y) } : point)
+    const vertices = points.map(resolveSnap)
     const distinct = vertices.filter((point,index) => index === 0 || Math.hypot(point.x-vertices[index-1].x,point.y-vertices[index-1].y) >= 1)
     if (distinct.length < 2) { setStatus('La cadena necesita al menos dos puntos distintos.'); return }
     const id = crypto.randomUUID()
@@ -265,7 +271,7 @@ export default function App() {
   function place(rawPoint: Point) {
     const targetLayerId = tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment'
     if (isLayerLocked(targetLayerId)) { setStatus(`La capa ${project.layers.find(layer => layer.id === targetLayerId)?.name ?? targetLayerId} está bloqueada.`); return }
-    const point = snapEnabled ? { x: snap(rawPoint.x), y: snap(rawPoint.y) } : rawPoint
+    const point = resolveSnap(rawPoint)
     const id = crypto.randomUUID()
     const base = { id, name: '', layerId: targetLayerId }
     let entity: Entity
@@ -468,7 +474,7 @@ export default function App() {
         {workspaceMode === 'model' ? <div className="model-workspace">
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas}/ >}
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} snapEnabled={snapEnabled} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
         </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
