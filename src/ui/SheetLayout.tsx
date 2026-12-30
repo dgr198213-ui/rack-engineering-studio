@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { Dimension, Entity, RackSystem } from '../domain/model'
-import { dimensionBounds, dimensionLabel, dimensionOffsetPoints } from '../domain/dimensions'
+import type { AngularDimension, Dimension, DimensionChain, Entity, RackSystem } from '../domain/model'
+import { angularDimensionArcPoints, angularDimensionBounds, angularDimensionLabel, dimensionBounds, dimensionChainBounds, dimensionChainSegments, dimensionLabel, dimensionOffsetPoints } from '../domain/dimensions'
 
 type View = 'plan' | 'elevation' | 'profile'
 type Props = { entities: Entity[]; projectName: string }
@@ -8,7 +8,7 @@ type Box = { x: number; y: number; width: number; height: number }
 const paper: Record<string,{w:number;h:number}> = { A1:{w:841,h:594}, A2:{w:594,h:420}, A3:{w:420,h:297}, A4:{w:297,h:210} }
 
 function entityBox(entity: Entity, view: View): Box | null {
-  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
+  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null\n  if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null\n  if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
   if (entity.type === 'wall') return view === 'plan' ? {x:Math.min(entity.start.x,entity.end.x),y:Math.min(entity.start.y,entity.end.y),width:Math.max(1,Math.abs(entity.end.x-entity.start.x)),height:Math.max(1,Math.abs(entity.end.y-entity.start.y))} : null
   if (entity.type === 'rackSystem') {
     if(view==='plan') return entity.bounds
@@ -42,6 +42,20 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
       </g>
     </g>
   }
+  const angular=(item:AngularDimension) => {
+    const arc=angularDimensionArcPoints(item,32)
+    const middle=arc[Math.floor(arc.length/2)]
+    const label=angularDimensionLabel(item)
+    return <g key={item.id} stroke="#b45309" fill="none" strokeWidth={Math.max(8,scaleDenominator*0.012)}>
+      <line x1={item.vertex.x} y1={item.vertex.y} x2={item.start.x} y2={item.start.y}/>
+      <line x1={item.vertex.x} y1={item.vertex.y} x2={item.end.x} y2={item.end.y}/>
+      <polyline points={arc.map(point=>`${point.x},${point.y}`).join(' ')}/>
+      <g transform={`translate(${middle.x} ${middle.y}) scale(1,-1)`} stroke="none" fill="#92400e">
+        <text textAnchor="middle" fontSize={Math.max(90,scaleDenominator*0.13)} y="-20">{label}</text>
+      </g>
+    </g>
+  }
+  const chain=(item:DimensionChain) => <g key={item.id}>{dimensionChainSegments(item).map(segment=>dimension(segment))}</g>
   const rack=(system:RackSystem) => {
     const x0=view==='profile'?system.bounds.y:system.bounds.x
       const frame=view==='plan'
@@ -67,7 +81,7 @@ function Viewport({entities,view,scaleDenominator,title}:{entities:Entity[];view
     <svg viewBox={`${vbX} ${vbY} ${worldW} ${worldH}`} role="img" aria-label={title} preserveAspectRatio="xMidYMid meet">
       <g transform="scale(1,-1)">
         {entities.map(entity=>{
-          if(entity.type==='dimension') return view==='plan' ? dimension(entity) : null
+          if(entity.type==='dimension') return view==='plan' ? dimension(entity) : null\n          if(entity.type==='angularDimension') return view==='plan' ? angular(entity) : null\n          if(entity.type==='dimensionChain') return view==='plan' ? chain(entity) : null
           if(entity.type==='rackSystem') return rack(entity)
           if(view!=='plan') return null
           if(entity.type==='wall') return <line key={entity.id} x1={entity.start.x} y1={entity.start.y} x2={entity.end.x} y2={entity.end.y} stroke="#263445" strokeWidth={Math.max(80,entity.thickness)}/>
