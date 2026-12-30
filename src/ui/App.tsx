@@ -128,8 +128,6 @@ export default function App() {
       if (entity.type === 'dimension') return target === 'plan' ? [dimensionBounds(entity)] : []
       if (entity.type === 'angularDimension') return target === 'plan' ? [angularDimensionBounds(entity)] : []
       if (entity.type === 'dimensionChain') return target === 'plan' ? [dimensionChainBounds(entity)] : []
-      if (entity.type === 'angularDimension') return target === 'plan' ? [angularDimensionBounds(entity)] : []
-      if (entity.type === 'dimensionChain') return target === 'plan' ? [dimensionChainBounds(entity)] : []
       if (entity.type === 'rackSystem') {
         if (target === 'plan') return [entity.bounds]
         if (target === 'elevation') return [{ x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }]
