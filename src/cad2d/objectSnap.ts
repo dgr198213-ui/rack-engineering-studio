@@ -6,7 +6,7 @@ export type ObjectSnap = { point: Point; kind: ObjectSnapKind; entityIds: readon
 type Candidate = ObjectSnap & { priority: number }
 
 function addRectCandidates(entity: Entity, candidates: Candidate[]) {
-  if (!('bounds' in entity) || entity.type === 'dimension' || entity.type === 'angularDimension' || entity.type === 'dimensionChain') return
+  if (!('bounds' in entity)) return
   const { x, y, width, height } = entity.bounds
   const points: Array<{ point: Point; kind: ObjectSnapKind; priority: number }> = [
     { point: { x, y }, kind: 'corner', priority: 4 },
