@@ -1,11 +1,11 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
-import type { Entity, Point, RackSystem, Rect } from '../domain/model'
+import type { Entity, Layer, Point, RackSystem, Rect } from '../domain/model'
 import { worldToScreen, screenToWorld } from '../geometry/transform'
 
 export type Tool = 'select' | 'column' | 'wall' | 'door' | 'zone' | 'rackBay' | 'rackFrame' | 'rackBeam' | 'rackDiagonal' | 'rackHorizontal' | 'rackBasePlate' | 'rackAnchor' | 'rackProtector'
 export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
-  entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
+  entities: Entity[]; layers: Layer[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
   selectedPartId: string | null; onSelectPart: (id: string | null) => void; profileFrameIndex: number
   selectedIds: string[]; onSelectMany: (ids: string[]) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
@@ -85,10 +85,12 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onSelect, onSelectPart, onMoveMany, onPan, onZoom }: Props) {
+export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onSelect, onSelectPart, onMoveMany, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
+  const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false)
+  const isLayerLocked = (entity: Entity) => layers.find(layer => layer.id === entity.layerId)?.locked === true
 
   useEffect(() => {
     const canvas = ref.current
@@ -112,7 +114,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
         for (let y = rect.height - oy; y > 0; y -= step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke() }
       }
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
-      for (const entity of entities) {
+      for (const entity of visibleEntities) {
         const selected = entity.id === selectedId || selectedIds.includes(entity.id)
         if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId,profileFrameIndex);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
@@ -176,7 +178,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [entities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex])
+  }, [visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -189,8 +191,8 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
     if (tool !== 'select') return
     const point = worldPoint(event)
-    const part = hitRackPart(entities, point, Math.max(80, 8 / scale), view, profileFrameIndex)
-    const found = hitTest(entities, point, 120 / scale, view)
+    const part = hitRackPart(visibleEntities, point, Math.max(80, 8 / scale), view, profileFrameIndex)
+    const found = hitTest(visibleEntities, point, 120 / scale, view)
     if (event.ctrlKey || event.metaKey) {
       const targetId = part?.system.id ?? found?.id
       if (targetId) onSelectMany(selectedIds.includes(targetId) ? selectedIds.filter(id => id !== targetId) : [...selectedIds, targetId])
@@ -199,7 +201,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
     if (part) { onSelect(part.system.id); onSelectPart(part.partId); drag.current = null; return }
     onSelectPart(null)
     onSelect(found?.id ?? null)
-    if (found && view === 'plan') { drag.current = { ids: selectedIds.includes(found.id) && selectedIds.length > 1 ? selectedIds : [found.id], last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
+    if (found && view === 'plan' && !isLayerLocked(found)) { drag.current = { ids: selectedIds.includes(found.id) && selectedIds.length > 1 ? selectedIds.filter(id => visibleEntities.some(entity => entity.id === id && !isLayerLocked(entity))) : [found.id], last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
   }
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
     if (pan.current) { const next={x:event.clientX,y:event.clientY}; onPan({x:next.x-pan.current.last.x,y:next.y-pan.current.last.y}); pan.current.last=next; return }
