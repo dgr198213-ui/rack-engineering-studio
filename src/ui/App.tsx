@@ -1,18 +1,22 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Canvas, { type Tool, type View } from '../cad2d/Canvas'
 import SheetLayout from './SheetLayout'
 import Rack3DView from './Rack3DView'
-import { createProject, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile } from '../domain/model'
-import { createConventionalRack, regenerateRackSystem } from '../domain/rackSystem'
+import { createProject, type AngularDimension, type DimensionChain, type Entity, type Point, type Project, type RackSystem, type RackPartSectionProfile, type RackPartOverride, type Layer } from '../domain/model'
+import { createConventionalRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from '../domain/rackSystem'
 import { validateConventionalRack } from '../domain/parametric'
+import { angularDimensionBounds, angularDimensionSweep, dimensionBounds, dimensionChainBounds, dimensionLength } from '../domain/dimensions'
+import { projectToDxf } from '../domain/dxfExport'
+import { emptyProjectHistory, recordProjectChange, redoProjectChange, undoProjectChange } from '../domain/projectHistory'
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
 import { parseProject, serializeProject } from '../persistence/projectJson'
 
-const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector' }
+const toolNames: Record<Tool, string> = { select: 'Seleccionar / mover', column: 'Pilar', wall: 'Muro', door: 'Puerta', zone: 'Zona', rackBay: 'Vano convencional', rackFrame: 'Bastidor (alzado)', rackBeam: 'Larguero', rackDiagonal: 'Diagonal', rackHorizontal: 'Horizontal', rackBasePlate: 'Placa base', rackAnchor: 'Anclaje (símbolo)', rackProtector: 'Protector', dimension: 'Cota lineal', angularDimension: 'Cota angular', dimensionChain: 'Cadena de cotas' }
 const snap = (value: number) => Math.round(value / 100) * 100
 
 export default function App() {
   const [project, setProject] = useState<Project>(() => createProject('Almacén nuevo'))
+  const [history, setHistory] = useState(emptyProjectHistory)
   const [tool, setTool] = useState<Tool>('select')
   const [view, setView] = useState<View>('plan')
   const [show3D, setShow3D] = useState(false)
@@ -23,33 +27,213 @@ export default function App() {
   const [status, setStatus] = useState('Proyecto nuevo · sin guardar')
   const [projectName, setProjectName] = useState(project.name)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null)
+  const [profileFrameIndex, setProfileFrameIndex] = useState(0)
   const [snapEnabled, setSnapEnabled] = useState(true)
   const fileRef = useRef<HTMLInputElement>(null)
+  const moveTransactionRef = useRef<{ before: Project; moved: boolean } | null>(null)
 
   const selected = project.entities.find(entity => entity.id === selectedId) ?? null
   const selectedPart = selected?.type === 'rackSystem' ? selected.parts.find(part => part.id === selectedPartId) ?? null : null
+  const visibleEntities = project.entities.filter(entity => project.layers.find(layer => layer.id === entity.layerId)?.visible !== false).sort((a,b) => project.layers.findIndex(layer => layer.id === b.layerId) - project.layers.findIndex(layer => layer.id === a.layerId))
+  const activeRack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem')
+  const isLayerLocked = (layerId: string) => project.layers.find(layer => layer.id === layerId)?.locked === true
+
+  function moveLayer(id: string, direction: -1 | 1) {
+    update(current => {
+      const index = current.layers.findIndex(layer => layer.id === id)
+      const target = index + direction
+      if (index < 0 || target < 0 || target >= current.layers.length) return current
+      const layers = [...current.layers]
+      const [moved] = layers.splice(index, 1)
+      layers.splice(target, 0, moved)
+      return { ...current, layers }
+    })
+  }
+
+  function patchLayer(id: string, patch: Partial<Layer>) {
+    update(current => ({ ...current, layers: current.layers.map(layer => layer.id === id ? { ...layer, ...patch } : layer) }))
+    if (patch.visible === false && selected?.layerId === id) {
+      setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+    }
+  }
+
+  function addLayer() {
+    const index = project.layers.length + 1
+    const layer: Layer = { id: `layer-${crypto.randomUUID()}`, name: `Capa ${index}`, visible: true, locked: false }
+    update(current => ({ ...current, layers: [...current.layers, layer] }))
+    setStatus(`Capa ${layer.name} creada`)
+  }
 
   function panCanvas(delta: Point) { setOrigin(current => ({ x: current.x - delta.x / scale, y: current.y + delta.y / scale })) }
   function zoomCanvas(factor: number, anchor: Point) { const canvas=document.querySelector('.drawing-canvas') as HTMLCanvasElement|null; if(!canvas)return; const h=canvas.getBoundingClientRect().height; const world={x:anchor.x/scale+origin.x,y:(h-anchor.y)/scale+origin.y}; const next=Math.max(.005,Math.min(.5,scale*factor)); setOrigin({x:world.x-anchor.x/next,y:world.y-(h-anchor.y)/next}); setScale(next) }
-  function update(mutator: (current: Project) => Project) {
-    setProject(current => mutator({ ...current, updatedAt: new Date().toISOString() }))
+  function update(mutator: (current: Project) => Project, recordHistory = true) {
+    const next = mutator({ ...project, updatedAt: new Date().toISOString() })
+    if (recordHistory) setHistory(current => recordProjectChange(current, project))
+    setProject(next)
     setStatus('Cambios sin exportar')
   }
 
+  function beginMoveTransaction() {
+    moveTransactionRef.current = { before: project, moved: false }
+  }
+
+  function endMoveTransaction() {
+    const transaction = moveTransactionRef.current
+    moveTransactionRef.current = null
+    if (transaction?.moved) setHistory(current => recordProjectChange(current, transaction.before))
+  }
+
+  function undo() {
+    const result = undoProjectChange(history, project)
+    if (!result) return
+    const restored = { ...result.project, updatedAt: new Date().toISOString() }
+    setHistory(result.history)
+    setProject(restored); setProjectName(restored.name)
+    setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+    setStatus('Último cambio deshecho')
+  }
+
+  function redo() {
+    const result = redoProjectChange(history, project)
+    if (!result) return
+    const restored = { ...result.project, updatedAt: new Date().toISOString() }
+    setHistory(result.history)
+    setProject(restored); setProjectName(restored.name)
+    setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+    setStatus('Cambio rehecho')
+  }
+
+  useEffect(() => {
+    const handleHistoryShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
+      if (!(event.ctrlKey || event.metaKey)) return
+      const key = event.key.toLowerCase()
+      if (key === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo() }
+      else if (key === 'y') { event.preventDefault(); redo() }
+    }
+    window.addEventListener('keydown', handleHistoryShortcut)
+    return () => window.removeEventListener('keydown', handleHistoryShortcut)
+  }, [history, project])
+
+
+  function fitView(target: View = view) {
+    const canvas = document.querySelector('.drawing-canvas') as HTMLCanvasElement | null
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const boxes = visibleEntities.flatMap(entity => {
+      if (entity.type === 'wall') return target === 'plan' ? [{ x: Math.min(entity.start.x, entity.end.x), y: Math.min(entity.start.y, entity.end.y), width: Math.abs(entity.end.x - entity.start.x), height: Math.abs(entity.end.y - entity.start.y) }] : []
+      if (entity.type === 'dimension') return target === 'plan' ? [dimensionBounds(entity)] : []
+      if (entity.type === 'angularDimension') return target === 'plan' ? [angularDimensionBounds(entity)] : []
+      if (entity.type === 'dimensionChain') return target === 'plan' ? [dimensionChainBounds(entity)] : []
+      if (entity.type === 'rackSystem') {
+        if (target === 'plan') return [entity.bounds]
+        if (target === 'elevation') return [{ x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }]
+        return [{ x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }]
+      }
+      return target === 'plan' ? [entity.bounds] : []
+    })
+    if (!boxes.length) { setScale(0.055); setOrigin({ x: -1000, y: -1000 }); return }
+    const minX = Math.min(...boxes.map(box => box.x)), minY = Math.min(...boxes.map(box => box.y))
+    const maxX = Math.max(...boxes.map(box => box.x + box.width)), maxY = Math.max(...boxes.map(box => box.y + box.height))
+    const padding = 70
+    const next = Math.max(0.005, Math.min(0.5, Math.min((rect.width - padding * 2) / Math.max(1, maxX - minX), (rect.height - padding * 2) / Math.max(1, maxY - minY))))
+    setScale(next)
+    setOrigin({ x: minX - padding / next, y: minY - padding / next })
+  }
+
+  function createDimension(start: Point, end: Point) {
+    if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta. Actívala y desbloquéala para crear cotas.'); return }
+    const first = snapEnabled ? { x: snap(start.x), y: snap(start.y) } : start
+    const second = snapEnabled ? { x: snap(end.x), y: snap(end.y) } : end
+    const length = dimensionLength({ id: 'preview', name: 'Cota', layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 })
+    if (length < 1) { setStatus('La cota necesita dos puntos distintos.'); return }
+    const id = crypto.randomUUID()
+    const dimension: Entity = { id, name: `Cota ${Math.round(length)} mm`, layerId: 'annotations', type: 'dimension', start: first, end: second, offsetMm: 300 }
+    update(current => ({ ...current, entities: [...current.entities, dimension] }))
+    setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null)
+    setStatus(`Cota creada: ${Math.round(length).toLocaleString('es-ES')} mm`)
+  }
+
+  function createAngularDimension(vertex: Point, start: Point, end: Point) {
+    if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta.'); return }
+    const snapPoint = (point: Point) => snapEnabled ? { x: snap(point.x), y: snap(point.y) } : point
+    const v = snapPoint(vertex), a = snapPoint(start), b = snapPoint(end)
+    const lenA = Math.hypot(a.x-v.x,a.y-v.y), lenB = Math.hypot(b.x-v.x,b.y-v.y)
+    if (lenA < 1 || lenB < 1) { setStatus('La cota angular necesita dos brazos no nulos.'); return }
+    const angle = Math.abs(Math.atan2((a.x-v.x)*(b.y-v.y)-(a.y-v.y)*(b.x-v.x),(a.x-v.x)*(b.x-v.x)+(a.y-v.y)*(b.y-v.y)))
+    if (angle < 0.01 || Math.abs(Math.PI-angle) < 0.01) { setStatus('Los brazos de la cota angular no pueden ser colineales.'); return }
+    const id = crypto.randomUUID()
+    const entity: AngularDimension = { id, name:'Cota angular', layerId:'annotations', type:'angularDimension', vertex:v, start:a, end:b, radiusMm:Math.max(100,Math.min(500,Math.min(lenA,lenB)*0.5)) }
+    const degrees = angularDimensionSweep(entity).degrees
+    update(current => ({ ...current, entities:[...current.entities,entity] }))
+    setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null)
+    setStatus(`Cota angular creada: ${degrees.toFixed(1)}°`)
+  }
+
+  function createDimensionChain(points: Point[]) {
+    if (isLayerLocked('annotations') || project.layers.find(layer => layer.id === 'annotations')?.visible === false) { setStatus('La capa Cotas está bloqueada u oculta.'); return }
+    const vertices = points.map(point => snapEnabled ? { x:snap(point.x), y:snap(point.y) } : point)
+    const distinct = vertices.filter((point,index) => index === 0 || Math.hypot(point.x-vertices[index-1].x,point.y-vertices[index-1].y) >= 1)
+    if (distinct.length < 2) { setStatus('La cadena necesita al menos dos puntos distintos.'); return }
+    const id = crypto.randomUUID()
+    const entity: DimensionChain = { id, name:`Cadena ${distinct.length-1} tramos`, layerId:'annotations', type:'dimensionChain', points:distinct, offsetMm:300 }
+    update(current => ({ ...current, entities:[...current.entities,entity] }))
+    setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null)
+    setStatus(`Cadena de cotas creada: ${distinct.length-1} tramos`)
+  }
+
   function addRackSystem() {
+    if (isLayerLocked('equipment')) { setStatus('No se puede añadir el sistema: la capa Equipamiento está bloqueada.'); return }
     const issues = validateConventionalRack({ ...rackConfig, x: 0, y: 0 })
     if (issues.length) { setStatus(issues.map(issue => issue.message).join(' ')); return }
     const id = crypto.randomUUID()
     const system = createConventionalRack({ ...rackConfig, x: 0, y: 0 }, id)
     system.name = `Convencional ${project.entities.filter(e => e.type === 'rackSystem').length + 1}`
     update(current => ({ ...current, entities: [...current.entities, system] }))
-    setSelectedId(id); setSelectedPartId(null); setTool('select'); setView('plan'); setStatus('Sistema convencional paramétrico añadido')
+    setSelectedId(id); setSelectedIds([id]); setSelectedPartId(null); setTool('select'); setView('plan'); setStatus('Sistema convencional paramétrico añadido')
   }
 
   function patchPart(patch: Partial<NonNullable<typeof selectedPart>>) {
     if (!selected || selected.type !== 'rackSystem' || !selectedPart) return
-    update(current => ({ ...current, entities: current.entities.map(entity => entity.id === selected.id && entity.type === 'rackSystem' ? { ...entity, parts: entity.parts.map(part => part.id === selectedPart.id ? { ...part, ...patch } : part) } : entity) }))
+    if (isLayerLocked(selected.layerId)) { setStatus('La capa del sistema está bloqueada. Desbloquéala para editar sus componentes.'); return }
+    const semanticKey = selectedPart.semanticKey
+    const overridePatch: RackPartOverride['patch'] = {
+      ...patch,
+      ...(Object.prototype.hasOwnProperty.call(patch, 'sectionProfile') ? { sectionProfile: patch.sectionProfile ?? null } : {}),
+    }
+    update(current => ({
+      ...current,
+      entities: current.entities.map(entity => {
+        if (entity.id !== selected.id || entity.type !== 'rackSystem') return entity
+        const previous = (entity.partOverrides ?? []).find(item => item.semanticKey === semanticKey)
+        const partOverrides = semanticKey
+          ? [...(entity.partOverrides ?? []).filter(item => item.semanticKey !== semanticKey), { semanticKey, patch: { ...previous?.patch, ...overridePatch } }]
+          : entity.partOverrides
+        return { ...entity, partOverrides, parts: entity.parts.map(part => part.id === selectedPart.id ? { ...part, ...patch } : part) }
+      }),
+    }))
+    if (!semanticKey) setStatus('Pieza editada, pero sin identidad paramétrica estable: el cambio no puede conservarse al regenerar.')
+  }
+
+  function duplicateRackSystem(system: RackSystem) {
+    if (isLayerLocked(system.layerId)) { setStatus('No se puede duplicar: la capa del sistema está bloqueada.'); return }
+    const id = crypto.randomUUID()
+    const copy = regenerateRackSystem({
+      ...system,
+      id,
+      name: `${system.name} · copia`,
+      bounds: { ...system.bounds, x: system.bounds.x + system.bounds.width + 1000 },
+    })
+    update(current => ({ ...current, entities: [...current.entities, copy] }))
+    setSelectedId(id)
+    setSelectedIds([id])
+    setSelectedPartId(null)
+    setShow3D(false)
+    setView('plan')
+    setStatus('Sistema completo duplicado a 1.000 mm del original')
   }
 
   function patchSectionProfile(shape: string) {
@@ -71,14 +255,19 @@ export default function App() {
 
   function patchRack<K extends keyof RackSystem>(key: K, value: RackSystem[K]) {
     if (!selected || selected.type !== 'rackSystem') return
-    const next = { ...selected, [key]: value }
-    patchSelected(regenerateRackSystem(next))
+    const next = regenerateRackSystem({ ...selected, [key]: value })
+    patchSelected(next)
+    if (selectedPart?.semanticKey) setSelectedPartId(`part:${selectedPart.semanticKey}`)
+    const orphaned = getOrphanedRackOverrideKeys(next)
+    if (orphaned.length) setStatus(`Regeneración completada: ${orphaned.length} personalización(es) quedan pendientes porque su pieza ya no existe. No se han descartado.`)
   }
 
   function place(rawPoint: Point) {
+    const targetLayerId = tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment'
+    if (isLayerLocked(targetLayerId)) { setStatus(`La capa ${project.layers.find(layer => layer.id === targetLayerId)?.name ?? targetLayerId} está bloqueada.`); return }
     const point = snapEnabled ? { x: snap(rawPoint.x), y: snap(rawPoint.y) } : rawPoint
     const id = crypto.randomUUID()
-    const base = { id, name: '', layerId: tool === 'zone' ? 'zones' : tool === 'wall' || tool === 'door' ? 'building' : 'equipment' }
+    const base = { id, name: '', layerId: targetLayerId }
     let entity: Entity
     if (tool === 'column') entity = { ...base, name: `Pilar ${project.entities.filter(e => e.type === 'column').length + 1}`, type: 'column', bounds: { x: point.x - 100, y: point.y - 100, width: 200, height: 200 } }
     else if (tool === 'wall') entity = { ...base, name: `Muro ${project.entities.filter(e => e.type === 'wall').length + 1}`, type: 'wall', start: point, end: { x: point.x + 5000, y: point.y }, thickness: 150 }
@@ -95,19 +284,26 @@ export default function App() {
     else return
     update(current => ({ ...current, entities: [...current.entities, entity] }))
     setSelectedId(id)
+    setSelectedIds([id])
     setStatus(`${entity.name} añadido`)
   }
 
-  function moveEntity(id: string, delta: Point) {
+  function moveEntities(ids: string[], delta: Point) {
+    if (!ids.length) return
+    if (moveTransactionRef.current) moveTransactionRef.current.moved = true
+    const selected = new Set(ids)
     update(current => ({ ...current, entities: current.entities.map(entity => {
-      if (entity.id !== id) return entity
-      if (entity.type === 'wall') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }
+      if (!selected.has(entity.id) || current.layers.find(layer => layer.id === entity.layerId)?.locked) return entity
+      if (entity.type === 'wall' || entity.type === 'dimension') return { ...entity, start: { x: entity.start.x + delta.x, y: entity.start.y + delta.y }, end: { x: entity.end.x + delta.x, y: entity.end.y + delta.y } }
+      if (entity.type === 'angularDimension') return { ...entity, vertex:{x:entity.vertex.x+delta.x,y:entity.vertex.y+delta.y}, start:{x:entity.start.x+delta.x,y:entity.start.y+delta.y}, end:{x:entity.end.x+delta.x,y:entity.end.y+delta.y} }
+      if (entity.type === 'dimensionChain') return { ...entity, points:entity.points.map(point=>({x:point.x+delta.x,y:point.y+delta.y})) }
       return { ...entity, bounds: { ...entity.bounds, x: entity.bounds.x + delta.x, y: entity.bounds.y + delta.y } }
-    }) }))
+    }) }), !moveTransactionRef.current)
   }
 
   function patchSelected(patch: Partial<Entity>) {
     if (!selected) return
+    if (isLayerLocked(selected.layerId)) { setStatus('La capa del elemento está bloqueada. Desbloquéala para editarlo.'); return }
     update(current => ({ ...current, entities: current.entities.map(entity => entity.id === selected.id ? { ...entity, ...patch } as Entity : entity) }))
   }
 
@@ -121,6 +317,19 @@ export default function App() {
     anchor.click()
     URL.revokeObjectURL(url)
     setStatus('Despiece CSV exportado')
+  }
+
+  function exportDxf() {
+    const data = { ...project, name: projectName.trim() || 'Proyecto sin nombre' }
+    const dxf = projectToDxf(data)
+    const blob = new Blob([dxf], { type:'application/dxf;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${data.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}.dxf`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setStatus('Plano DXF 2000 exportado en milímetros')
   }
 
   function exportProject() {
@@ -140,7 +349,7 @@ export default function App() {
     if (!file) return
     try {
       const imported = parseProject(await file.text())
-      setProject(imported); setProjectName(imported.name); setSelectedId(null); setSelectedPartId(null)
+      setProject(imported); setHistory(emptyProjectHistory()); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
       setStatus(`Proyecto importado: ${imported.name}`)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo importar el archivo')
@@ -148,19 +357,55 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  function duplicateSelection() {
+    const ids = selectedIds.length ? selectedIds : selectedId ? [selectedId] : []
+    if (!ids.length) return
+    const originals = project.entities.filter(entity => ids.includes(entity.id) && !isLayerLocked(entity.layerId))
+    if (!originals.length) { setStatus('No hay elementos editables en la selección: sus capas están bloqueadas.'); return }
+    const copies = originals.map(entity => {
+      const id = crypto.randomUUID()
+      if (entity.type === 'wall' || entity.type === 'dimension') return { ...entity, id, name: entity.name + ' · copia', start: { x: entity.start.x + 1000, y: entity.start.y + 1000 }, end: { x: entity.end.x + 1000, y: entity.end.y + 1000 } }
+      if (entity.type === 'angularDimension') return { ...entity, id, name:entity.name+' · copia', vertex:{x:entity.vertex.x+1000,y:entity.vertex.y+1000}, start:{x:entity.start.x+1000,y:entity.start.y+1000}, end:{x:entity.end.x+1000,y:entity.end.y+1000} }
+      if (entity.type === 'dimensionChain') return { ...entity, id, name:entity.name+' · copia', points:entity.points.map(point=>({x:point.x+1000,y:point.y+1000})) }
+      if (entity.type === 'rackSystem') return regenerateRackSystem({ ...entity, id, name: entity.name + ' · copia', bounds: { ...entity.bounds, x: entity.bounds.x + 1000, y: entity.bounds.y + 1000 } })
+      return { ...entity, id, name: entity.name + ' · copia', bounds: { ...entity.bounds, x: entity.bounds.x + 1000, y: entity.bounds.y + 1000 } }
+    })
+    update(current => ({ ...current, entities: [...current.entities, ...copies] }))
+    setSelectedIds(copies.map(entity => entity.id))
+    setSelectedId(copies[copies.length - 1].id)
+    setSelectedPartId(null)
+    setStatus(`${copies.length} elemento(s) duplicado(s) con desplazamiento de 1.000 mm`)
+  }
+
+  function removeSelection() {
+    const ids = selectedIds.length ? selectedIds : selectedId ? [selectedId] : []
+    const deletable = project.entities.filter(entity => ids.includes(entity.id) && !isLayerLocked(entity.layerId))
+    const lockedCount = ids.length - deletable.length
+    if (!deletable.length) { setStatus('No se puede eliminar: todos los elementos seleccionados pertenecen a capas bloqueadas.'); return }
+    if (!window.confirm(`¿Eliminar ${deletable.length} elemento(s)? ${lockedCount ? `${lockedCount} elemento(s) bloqueado(s) se conservarán.` : ''}`)) return
+    const deletableIds = new Set(deletable.map(entity => entity.id))
+    update(current => ({ ...current, entities: current.entities.filter(entity => !deletableIds.has(entity.id)) }))
+    setSelectedIds([])
+    setSelectedId(null)
+    setSelectedPartId(null)
+    setStatus(`${ids.length} elemento(s) eliminado(s)`)
+  }
+
   function removeEntity(id: string) {
+    const entity = project.entities.find(item => item.id === id)
+    if (entity && isLayerLocked(entity.layerId)) { setStatus('No se puede eliminar: la capa del elemento está bloqueada.'); return }
     update(current => ({ ...current, entities: current.entities.filter(entity => entity.id !== id) }))
-    setSelectedId(null); setSelectedPartId(null); setStatus('Elemento eliminado')
+    setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Elemento eliminado')
   }
 
   function newProject() {
     if (project.entities.length && !window.confirm('¿Crear un proyecto nuevo? Los cambios no exportados se perderán.')) return
     const next = createProject()
-    setProject(next); setProjectName(next.name); setSelectedId(null); setSelectedPartId(null); setStatus('Proyecto nuevo')
+    setProject(next); setHistory(emptyProjectHistory()); setProjectName(next.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null); setStatus('Proyecto nuevo')
   }
 
   function updateBounds(key: 'x' | 'y' | 'width' | 'height', value: number) {
-    if (!selected || selected.type === 'wall' || !Number.isFinite(value)) return
+    if (!selected || selected.type === 'wall' || selected.type === 'dimension' || selected.type === 'angularDimension' || selected.type === 'dimensionChain' || !Number.isFinite(value)) return
     patchSelected({ bounds: { ...selected.bounds, [key]: value } } as Partial<Entity>)
   }
 
@@ -168,10 +413,12 @@ export default function App() {
     <header>
       <div className="brand"><b>RES</b><div><small>RACK ENGINEERING STUDIO</small><p>Diseño geométrico de instalaciones de almacenamiento</p></div></div>
       <div className="actions">
+        <button className="btn muted" onClick={undo} disabled={!history.past.length} title="Deshacer último cambio">↶ Deshacer</button>
+        <button className="btn muted" onClick={redo} disabled={!history.future.length} title="Rehacer cambio">↷ Rehacer</button>
         <button className="btn muted" onClick={newProject}>Nuevo</button>
         <button className="btn muted" onClick={() => fileRef.current?.click()}>Abrir JSON</button>
         <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={event => void importProject(event.target.files?.[0])}/>
-        <button className="btn" onClick={exportProject}>Exportar proyecto</button>
+        <button className="btn muted" onClick={exportDxf}>Exportar DXF</button><button className="btn" onClick={exportProject}>Exportar proyecto</button>
       </div>
     </header>
     <section className="workspace">
@@ -179,7 +426,7 @@ export default function App() {
         <h3>Proyecto</h3>
         <label className="field-label" htmlFor="project-name">Nombre</label>
         <input id="project-name" className="text-input" value={projectName} onChange={event => setProjectName(event.target.value)} onBlur={() => update(current => ({ ...current, name: projectName.trim() || 'Proyecto sin nombre' }))}/>
-        <div className="meta">Unidades: mm · {project.entities.length} elementos</div>
+        <div className="meta">Unidades: mm · {project.entities.length} elementos</div><section className="layer-manager"><div className="layer-manager-heading"><b>Capas</b><button type="button" onClick={addLayer}>＋ Capa</button></div>{project.layers.map((layer,index) => <div className="layer-row" key={layer.id}><input className="layer-name-input" aria-label="Nombre de capa" value={layer.name} onChange={event => patchLayer(layer.id,{name:event.target.value})}/><label><input type="checkbox" checked={layer.visible} onChange={event => patchLayer(layer.id,{visible:event.target.checked})}/> Visible</label><label><input type="checkbox" checked={layer.locked} onChange={event => patchLayer(layer.id,{locked:event.target.checked})}/> Bloqueada</label><div className="layer-order"><button type="button" aria-label={`Subir capa ${layer.name}`} disabled={index===0} onClick={()=>moveLayer(layer.id,-1)}>↑</button><button type="button" aria-label={`Bajar capa ${layer.name}`} disabled={index===project.layers.length-1} onClick={()=>moveLayer(layer.id,1)}>↓</button></div></div>)}</section><section className="selection-tools"><div><b>Selección</b><span>{selectedIds.length || (selectedId ? 1 : 0)} elemento(s)</span></div><div className="selection-actions"><button type="button" className="btn muted" disabled={!selectedIds.length && !selectedId} onClick={duplicateSelection}>Duplicar</button><button type="button" className="delete-wide" disabled={!selectedIds.length && !selectedId} onClick={removeSelection}>Eliminar</button></div><small>Ctrl/Cmd + clic para añadir o quitar elementos de la selección.</small></section>
         <h3>Sistema convencional · generador</h3>
         <div className="property-grid">
           {([['bayCount','N.º vanos'],['bayWidthMm','Ancho vano'],['depthMm','Profundidad'],['heightMm','Altura'],['levels','N.º niveles'],['palletsPerLevel','Palets / nivel']] as const).map(([key,label]) => <label key={key}><span>{label}</span><input type="number" min="1" value={rackConfig[key]} onChange={event => setRackConfig(current => ({ ...current, [key]: Math.max(1, Number(event.target.value)) }))}/></label>)}
@@ -189,8 +436,8 @@ export default function App() {
         <button className="btn" onClick={addRackSystem}>＋ Añadir sistema completo</button>
         <p className="hint">El conjunto se inserta en el origen. Planta, alzado y perfil se generan desde un mismo modelo.</p>
         <h3>Herramientas</h3>
-        {(Object.keys(toolNames) as Tool[]).map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}
-        <p className="hint">Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano. Las posiciones se ajustan a una retícula de 100 mm.</p>
+        {([['Navegación', ['select']], ['Anotación', ['dimension','angularDimension','dimensionChain']], ['Edificio', ['column','wall','door','zone']], ['Estantería', ['rackBay','rackFrame']], ['Componentes', ['rackBeam','rackDiagonal','rackHorizontal','rackBasePlate','rackAnchor','rackProtector']]] as const).map(([group, keys]) => <details className="tool-group" key={group} open={group === 'Navegación' || group === 'Estantería'}><summary>{group}</summary><div className="tool-group-items">{keys.map(key => <button key={key} className={`tool ${tool === key ? 'selected' : ''}`} onClick={() => setTool(key)}>{toolNames[key]}</button>)}</div></details>)}
+        <p className="hint">{tool === 'dimension' ? 'Cota lineal: marca dos puntos. Esc cancela el punto inicial.' : tool === 'angularDimension' ? 'Cota angular: marca el primer brazo, el vértice y el segundo brazo.' : tool === 'dimensionChain' ? 'Cadena: marca los puntos consecutivos y pulsa Enter para terminar; Esc cancela.' : 'Selecciona y arrastra para mover. Para insertar, elige una herramienta y haz doble clic en el plano.'} Las posiciones se ajustan a una retícula de 100 mm.</p>
         <label className="check"><input type="checkbox" checked={snapEnabled} onChange={event => setSnapEnabled(event.target.checked)}/> Ajustar a retícula (100 mm)</label>
         <h3>Vista</h3>
         <label className="field-label">Zoom · {Math.round(scale * 1000) / 10}%</label>
@@ -199,8 +446,12 @@ export default function App() {
           <h3>Propiedades · {selected.name}</h3>
           <label className="field-label">Nombre</label>
           <input className="text-input" value={selected.name} onChange={event => patchSelected({ name: event.target.value } as Partial<Entity>)}/>
-          {selected.type !== 'wall' && selected.type !== 'rackSystem' && <div className="property-grid">{(['x', 'y', 'width', 'height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="100" value={Math.round(selected.bounds[key])} onChange={event => updateBounds(key, Number(event.target.value))}/></label>)}</div>}
-          {selected.type === 'rackSystem' && <><div className="meta">Conjunto paramétrico · {selected.parts.length} componentes generados</div><details className="parts-list" open><summary>Despiece geométrico · {selected.parts.length} piezas</summary><button className="btn muted" type="button" onClick={() => exportPartSchedule(selected)}>Exportar despiece CSV</button><div className="parts-toolbar">{Object.entries(selected.parts.reduce<Record<string, number>>((acc, part) => { acc[part.kind] = (acc[part.kind] ?? 0) + 1; return acc }, {})).map(([kind,count]) => <span key={kind}>{({upright:'Montantes',beam:'Largueros',diagonal:'Diagonales',horizontal:'Travesaños',basePlate:'Placas',anchor:'Anclajes',protector:'Protectores',pallet:'Palets'} as Record<string,string>)[kind] ?? kind}: <b>{count}</b></span>)}</div><div className="part-selector">{selected.parts.map(part => <button type="button" key={part.id} className={`part-row ${selectedPartId === part.id ? 'active' : ''}`} onClick={() => setSelectedPartId(part.id)}><span>{part.name}</span><small>{part.kind}</small></button>)}</div></details>{selectedPart && <><div className="meta">Pieza seleccionada · {selectedPart.kind} · {selectedPart.id}</div><label className="field-label">Nombre de pieza</label><input className="text-input" value={selectedPart.name} onChange={event => patchPart({name:event.target.value})}/><div className="property-grid">{(['x','y','z','width','depth','height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="10" min={key==='width'||key==='depth'||key==='height'?1:undefined} value={Math.round(selectedPart[key])} onChange={event => patchPart({[key]:Number(event.target.value)})}/></label>)}</div><div className="section-profile-editor"><h4>Sección paramétrica</h4><label className="field-label">Geometría de sección</label><select className="text-input" value={selectedPart.sectionProfile?.shape ?? 'none'} onChange={event => patchSectionProfile(event.target.value)}><option value="none">Sin sección definida</option><option value="c-channel">Canal C</option><option value="rectangular-hollow">Tubo rectangular</option><option value="angle">Angular L</option></select>{selectedPart.sectionProfile && <><div className="property-grid">{(['widthMm','depthMm','thicknessMm'] as const).map(key => <label key={key}><span>{({widthMm:'Ancho',depthMm:'Fondo',thicknessMm:'Espesor'} as const)[key]} (mm)</span><input type="number" min="0.1" step="0.5" value={selectedPart.sectionProfile?.[key] ?? 0} onChange={event => patchSectionDimension(key,Number(event.target.value))}/></label>)}</div>{selectedPart.sectionProfile.shape === 'c-channel' && <label className="field-label">Labio (mm)<input className="text-input" type="number" min="0.1" step="0.5" value={selectedPart.sectionProfile.lipMm} onChange={event => patchSectionDimension('lipMm',Number(event.target.value))}/></label>}<p className="hint">Perfil genérico ilustrativo. No representa una sección de fabricante ni incorpora propiedades resistentes. Procedencia: {selectedPart.sectionProfile.provenance}.</p></>}</div><button className="delete-wide" onClick={() => { update(current => ({...current,entities:current.entities.map(entity => entity.id===selected.id && entity.type==='rackSystem' ? {...entity,parts:entity.parts.filter(part=>part.id!==selectedPart.id)} : entity)})); setSelectedPartId(null) }}>Eliminar pieza del ensamblaje</button></>}<div className="property-grid">{([['bayCount','N.º vanos'],['bayWidthMm','Ancho vano'],['depthMm','Profundidad'],['heightMm','Altura'],['levels','N.º niveles'],['palletsPerLevel','Palets / nivel']] as const).map(([key,label]) => <label key={key}><span>{label}</span><input type="number" min="1" value={selected[key]} onChange={event => patchRack(key, Math.max(1, Number(event.target.value)) as RackSystem[typeof key])}/></label>)}</div><label className="check"><input type="checkbox" checked={selected.includeAnchors} onChange={event => patchRack('includeAnchors',event.target.checked)}/> Símbolos de anclaje</label><label className="check"><input type="checkbox" checked={selected.includeProtectors} onChange={event => patchRack('includeProtectors',event.target.checked)}/> Protectores</label></>}
+          <label className="field-label">Capa del elemento</label><select className="text-input" value={selected.layerId} onChange={event => patchSelected({layerId:event.target.value} as Partial<Entity>)}>{project.layers.map(layer => <option key={layer.id} value={layer.id}>{layer.name}{layer.locked ? ' · bloqueada' : ''}</option>)}</select>
+          {selected.type !== 'wall' && selected.type !== 'dimension' && selected.type !== 'angularDimension' && selected.type !== 'dimensionChain' && selected.type !== 'rackSystem' && <div className="property-grid">{(['x', 'y', 'width', 'height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="100" value={Math.round(selected.bounds[key])} onChange={event => updateBounds(key, Number(event.target.value))}/></label>)}</div>}
+          {selected.type === 'rackSystem' && <><div className="meta">Conjunto paramétrico · {selected.parts.length} componentes generados</div>{getOrphanedRackOverrideKeys(selected).length > 0 && <p className="hint">Aviso: {getOrphanedRackOverrideKeys(selected).length} personalización(es) pertenecen a piezas que ya no están generadas. Se conservan y podrán reaplicarse si la pieza vuelve a existir.</p>}<section className="module-controls"><h4>Módulos de estantería</h4><div className="module-summary"><b>{selected.bayCount}</b><span>vanos · {selected.levels} niveles</span></div><div className="module-actions"><button type="button" className="btn muted" onClick={() => patchRack('bayCount', selected.bayCount + 1)}>＋ Añadir vano</button><button type="button" className="btn muted" disabled={selected.bayCount <= 1} onClick={() => patchRack('bayCount', Math.max(1, selected.bayCount - 1))}>− Quitar último</button></div><button type="button" className="tool module-duplicate" onClick={() => duplicateRackSystem(selected)}>Duplicar sistema completo</button><p className="hint">Añadir o quitar vanos regenera la geometría paramétrica del conjunto. La copia se coloca a 1.000 mm del sistema original.</p></section><details className="parts-list" open><summary>Despiece geométrico · {selected.parts.length} piezas</summary><button className="btn muted" type="button" onClick={() => exportPartSchedule(selected)}>Exportar despiece CSV</button><div className="parts-toolbar">{Object.entries(selected.parts.reduce<Record<string, number>>((acc, part) => { acc[part.kind] = (acc[part.kind] ?? 0) + 1; return acc }, {})).map(([kind,count]) => <span key={kind}>{({upright:'Montantes',beam:'Largueros',diagonal:'Diagonales',horizontal:'Travesaños',basePlate:'Placas',anchor:'Anclajes',protector:'Protectores',pallet:'Palets'} as Record<string,string>)[kind] ?? kind}: <b>{count}</b></span>)}</div><div className="part-selector">{selected.parts.map(part => <button type="button" key={part.id} className={`part-row ${selectedPartId === part.id ? 'active' : ''}`} onClick={() => setSelectedPartId(part.id)}><span>{part.name}</span><small>{part.kind}</small></button>)}</div></details>{selectedPart && <><div className="meta">Pieza seleccionada · {selectedPart.kind} · {selectedPart.id}</div><label className="field-label">Nombre de pieza</label><input className="text-input" value={selectedPart.name} onChange={event => patchPart({name:event.target.value})}/><div className="property-grid">{(['x','y','z','width','depth','height'] as const).map(key => <label key={key}><span>{key.toUpperCase()} (mm)</span><input type="number" step="10" min={key==='width'||key==='depth'||key==='height'?1:undefined} value={Math.round(selectedPart[key])} onChange={event => patchPart({[key]:Number(event.target.value)})}/></label>)}</div><div className="section-profile-editor"><h4>Sección paramétrica</h4><label className="field-label">Geometría de sección</label><select className="text-input" value={selectedPart.sectionProfile?.shape ?? 'none'} onChange={event => patchSectionProfile(event.target.value)}><option value="none">Sin sección definida</option><option value="c-channel">Canal C</option><option value="rectangular-hollow">Tubo rectangular</option><option value="angle">Angular L</option></select>{selectedPart.sectionProfile && <><div className="property-grid">{(['widthMm','depthMm','thicknessMm'] as const).map(key => <label key={key}><span>{({widthMm:'Ancho',depthMm:'Fondo',thicknessMm:'Espesor'} as const)[key]} (mm)</span><input type="number" min="0.1" step="0.5" value={selectedPart.sectionProfile?.[key] ?? 0} onChange={event => patchSectionDimension(key,Number(event.target.value))}/></label>)}</div>{selectedPart.sectionProfile.shape === 'c-channel' && <label className="field-label">Labio (mm)<input className="text-input" type="number" min="0.1" step="0.5" value={selectedPart.sectionProfile.lipMm} onChange={event => patchSectionDimension('lipMm',Number(event.target.value))}/></label>}<p className="hint">Perfil genérico ilustrativo. No representa una sección de fabricante ni incorpora propiedades resistentes. Procedencia: {selectedPart.sectionProfile.provenance}.</p></>}</div><button className="delete-wide" onClick={() => { if (isLayerLocked(selected.layerId)) { setStatus('No se puede eliminar la pieza: la capa está bloqueada.'); return } update(current => ({...current,entities:current.entities.map(entity => entity.id===selected.id && entity.type==='rackSystem' ? {...entity,parts:entity.parts.filter(part=>part.id!==selectedPart.id),partOverrides:(entity.partOverrides ?? []).filter(item=>item.semanticKey!==selectedPart.semanticKey),suppressedPartKeys:selectedPart.semanticKey ? [...new Set([...(entity.suppressedPartKeys ?? []),selectedPart.semanticKey])] : entity.suppressedPartKeys} : entity)})); setSelectedPartId(null) }}>Eliminar pieza del ensamblaje</button></>}<div className="property-grid">{([['bayCount','N.º vanos'],['bayWidthMm','Ancho vano'],['depthMm','Profundidad'],['heightMm','Altura'],['levels','N.º niveles'],['palletsPerLevel','Palets / nivel']] as const).map(([key,label]) => <label key={key}><span>{label}</span><input type="number" min="1" value={selected[key]} onChange={event => patchRack(key, Math.max(1, Number(event.target.value)) as RackSystem[typeof key])}/></label>)}</div><label className="check"><input type="checkbox" checked={selected.includeAnchors} onChange={event => patchRack('includeAnchors',event.target.checked)}/> Símbolos de anclaje</label><label className="check"><input type="checkbox" checked={selected.includeProtectors} onChange={event => patchRack('includeProtectors',event.target.checked)}/> Protectores</label></>}
+          {selected.type === 'angularDimension' && <section className="dimension-editor"><h4>Propiedades de cota angular</h4><label className="field-label">Radio del arco (mm)<input className="text-input" type="number" min="1" step="50" value={selected.radiusMm} onChange={event=>patchSelected({radiusMm:Math.max(1,Number(event.target.value))} as Partial<Entity>)}/></label><label className="field-label">Texto personalizado (opcional)<input className="text-input" value={selected.label ?? ''} onChange={event=>patchSelected({label:event.target.value} as Partial<Entity>)}/></label><p className="hint">Ángulo calculado entre los dos brazos. Se representa con arco y se exporta como entidad ARC en DXF.</p></section>}
+          {selected.type === 'dimensionChain' && <section className="dimension-editor"><h4>Propiedades de cadena de cotas</h4><label className="field-label">Desfase de cotas (mm)<input className="text-input" type="number" step="50" value={selected.offsetMm} onChange={event=>patchSelected({offsetMm:Number(event.target.value)} as Partial<Entity>)}/></label><p className="hint">{selected.points.length-1} tramos consecutivos. Pulsa Enter al terminar de marcar los puntos.</p></section>}
+          {selected.type === 'dimension' && <section className="dimension-editor"><h4>Propiedades de cota</h4><label className="field-label">Desfase de línea (mm)<input className="text-input" type="number" step="50" value={selected.offsetMm} onChange={event => patchSelected({offsetMm:Number(event.target.value)} as Partial<Entity>)}/></label><label className="field-label">Texto personalizado (opcional)<input className="text-input" value={selected.label ?? ''} onChange={event => patchSelected({label:event.target.value} as Partial<Entity>)}/></label><p className="hint">Medición geométrica en planta. El texto automático se calcula a partir de la distancia entre los dos puntos.</p></section>}
           {selected.type === 'zone' && <><label className="field-label">Uso de la zona</label><input className="text-input" value={selected.purpose} onChange={event => patchSelected({ purpose: event.target.value } as Partial<Entity>)}/></>}
           {selected.type === 'rackComponent' && <><div className="meta">Componente: {({ beam: 'Larguero', diagonal: 'Diagonal', horizontal: 'Horizontal', basePlate: 'Placa base', anchor: 'Anclaje simbólico', protector: 'Protector' })[selected.componentKind]}</div><label className="field-label">Espesor gráfico (mm)</label><input className="text-input" type="number" min="1" value={selected.thicknessMm} onChange={event => patchSelected({ thicknessMm: Math.max(1, Number(event.target.value)) } as Partial<Entity>)}/></>}
           <button className="delete-wide" onClick={() => removeEntity(selected.id)}>Eliminar elemento seleccionado</button>
@@ -215,12 +466,12 @@ export default function App() {
       <section className="drawing">
         <div className="workspace-mode-tabs"><button className={workspaceMode === 'model' ? 'active' : ''} onClick={() => setWorkspaceMode('model')}>Modelo</button><button className={workspaceMode === 'layout' ? 'active' : ''} onClick={() => setWorkspaceMode('layout')}>Presentación / Lámina</button></div>
         {workspaceMode === 'model' ? <div className="model-workspace">
-        <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select') }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
-        <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>{const boxes=project.entities.filter(e=>e.type!=="wall").map(e=>e.bounds);if(boxes.length){const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y)),maxX=Math.max(...boxes.map(b=>b.x+b.width)),maxY=Math.max(...boxes.map(b=>b.y+b.height));const el=document.querySelector(".drawing-canvas") as HTMLCanvasElement|null;if(el){const r=el.getBoundingClientRect();const z=Math.max(.005,Math.min(.5,Math.min((r.width-100)/(maxX-minX||1),(r.height-100)/(maxY-minY||1))));setScale(z);setOrigin({x:minX-50/z,y:minY-50/z})}}}}>Encuadrar</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button><span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' ? selected : project.entities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} onPlace={place} onSelect={id => { setSelectedId(id); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMove={moveEntity} onPan={panCanvas} onZoom={zoomCanvas}/ >}
+        <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
+        <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/> : <div className="empty-3d">Añade o selecciona un sistema convencional para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
-        </div> : <SheetLayout entities={project.entities} projectName={projectName}/> }
+        </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
       </section>
     </section>
   </main>

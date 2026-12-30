@@ -14,11 +14,14 @@
 - [ ] Convertir los requisitos en casos de uso y pruebas de aceptación incrementales.
 
 ## 0.4 — Motor 2D
-- [ ] Capas operativas: visibilidad, bloqueo, orden y asignación de entidades.
-- [ ] Deshacer/rehacer y selección múltiple.
-- [ ] Cotas lineales, alineadas y angulares editables.
+- [x] Capas operativas: visibilidad, bloqueo, creación, renombrado, asignación de entidades y orden de apilado.
+- [x] Selección múltiple, movimiento conjunto, duplicación y eliminación con protección de capas bloqueadas.
+- [x] Deshacer/rehacer con historial acotado, botones y atajos Ctrl/Cmd+Z, Ctrl/Cmd+Y y Ctrl/Cmd+Shift+Z.
+- [x] Cotas lineales/alineadas por dos puntos en planta, persistentes, editables y visibles en láminas.
+- [x] Cotas angulares con arco y cadenas de cotas por puntos consecutivos, editables y persistentes.
 - [ ] Edición libre de viewports, escalas y cajetines.
-- [ ] Exportación DXF y PDF directa, además de SVG/PNG.
+- [x] Exportación DXF 2000 (AC1015), geometría 2D en milímetros, capas visibles, cotas lineales, angulares y cadenas.
+- [ ] Exportación PDF directa y opciones avanzadas de intercambio DXF (bloques, estilos de cota y referencias externas).
 - [ ] Distribución de filas, pasillos y zonas con reglas configurables.
 
 ## 0.5 — Motor paramétrico

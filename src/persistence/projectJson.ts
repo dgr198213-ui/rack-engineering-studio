@@ -19,7 +19,7 @@ export function parseProject(raw: string): Project {
     throw new Error('Formato no compatible. Se requiere un proyecto RES v1 con unidades en milímetros.')
   }
 
-  const validTypes = new Set(['wall', 'column', 'door', 'zone', 'rackBay', 'rackFrame', 'rackComponent', 'rackSystem'])
+  const validTypes = new Set(['wall', 'dimension', 'angularDimension', 'dimensionChain', 'column', 'door', 'zone', 'rackBay', 'rackFrame', 'rackComponent', 'rackSystem'])
   const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
   const validBounds = (bounds: unknown) => {
     if (!bounds || typeof bounds !== 'object') return false
@@ -36,7 +36,30 @@ export function parseProject(raw: string): Project {
       throw new Error('El proyecto contiene una entidad no válida.')
     }
     const item = entity as Record<string, unknown>
-    if (item.type === 'rackSystem' && (!Array.isArray(item.parts) || item.parts.length === 0 || !item.parts.every((part: unknown) => { if (!part || typeof part !== 'object') return false; const p = part as Record<string, unknown>; return typeof p.id === 'string' && typeof p.name === 'string' && ['upright','beam','diagonal','horizontal','basePlate','anchor','protector','pallet'].includes(String(p.kind)) && ['x','y','z','width','depth','height'].every(k => isFiniteNumber(p[k])) && (p.width as number) > 0 && (p.depth as number) > 0 && (p.height as number) > 0 }) || !validBounds(item.bounds) || !isFiniteNumber(item.bayCount) || !Number.isInteger(item.bayCount) || item.bayCount < 1 || !isFiniteNumber(item.bayWidthMm) || item.bayWidthMm <= 0 || !isFiniteNumber(item.depthMm) || item.depthMm <= 0 || !isFiniteNumber(item.heightMm) || item.heightMm <= 0 || !isFiniteNumber(item.levels) || !Number.isInteger(item.levels) || item.levels < 1 || !isFiniteNumber(item.palletsPerLevel) || !Number.isInteger(item.palletsPerLevel) || item.palletsPerLevel < 1 || !isFiniteNumber(item.palletWidthMm) || item.palletWidthMm <= 0 || !isFiniteNumber(item.palletDepthMm) || item.palletDepthMm <= 0 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1 || typeof item.includeAnchors !== 'boolean' || typeof item.includeProtectors !== 'boolean')) { throw new Error('El sistema convencional contiene dimensiones o parámetros no válidos.') }
+    if (item.type === 'dimension') {
+      const validPoint = (point: unknown) => !!point && typeof point === 'object' && isFiniteNumber((point as Record<string, unknown>).x) && isFiniteNumber((point as Record<string, unknown>).y)
+      if (!validPoint(item.start) || !validPoint(item.end) || !isFiniteNumber(item.offsetMm) || (item.label !== undefined && typeof item.label !== 'string')) {
+        throw new Error('La cota contiene puntos, desfase o texto no válidos.')
+      }
+    }
+    const validPoint = (point: unknown) => !!point && typeof point === 'object' && isFiniteNumber((point as Record<string, unknown>).x) && isFiniteNumber((point as Record<string, unknown>).y)
+    if (item.type === 'angularDimension' && (!validPoint(item.vertex) || !validPoint(item.start) || !validPoint(item.end) || !isFiniteNumber(item.radiusMm) || item.radiusMm <= 0 || (item.label !== undefined && typeof item.label !== 'string'))) {
+      throw new Error('La cota angular contiene puntos, radio o texto no válidos.')
+    }
+    if (item.type === 'dimensionChain' && (!Array.isArray(item.points) || item.points.length < 2 || !item.points.every(validPoint) || !isFiniteNumber(item.offsetMm))) {
+      throw new Error('La cadena de cotas contiene puntos o desfase no válidos.')
+    }
+    if (item.type === 'rackSystem' && (!Array.isArray(item.parts) || item.parts.length === 0 || !item.parts.every((part: unknown) => { if (!part || typeof part !== 'object') return false; const p = part as Record<string, unknown>; return typeof p.id === 'string' && typeof p.name === 'string' && (p.semanticKey === undefined || typeof p.semanticKey === 'string') && ['upright','beam','diagonal','horizontal','basePlate','anchor','protector','pallet'].includes(String(p.kind)) && ['x','y','z','width','depth','height'].every(k => isFiniteNumber(p[k])) && (p.width as number) > 0 && (p.depth as number) > 0 && (p.height as number) > 0 }) || !validBounds(item.bounds) || !isFiniteNumber(item.bayCount) || !Number.isInteger(item.bayCount) || item.bayCount < 1 || !isFiniteNumber(item.bayWidthMm) || item.bayWidthMm <= 0 || !isFiniteNumber(item.depthMm) || item.depthMm <= 0 || !isFiniteNumber(item.heightMm) || item.heightMm <= 0 || !isFiniteNumber(item.levels) || !Number.isInteger(item.levels) || item.levels < 1 || !isFiniteNumber(item.palletsPerLevel) || !Number.isInteger(item.palletsPerLevel) || item.palletsPerLevel < 1 || !isFiniteNumber(item.palletWidthMm) || item.palletWidthMm <= 0 || !isFiniteNumber(item.palletDepthMm) || item.palletDepthMm <= 0 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1 || typeof item.includeAnchors !== 'boolean' || typeof item.includeProtectors !== 'boolean')) { throw new Error('El sistema convencional contiene dimensiones o parámetros no válidos.') }
+    if (item.type === 'rackSystem') {
+      if (item.partOverrides !== undefined && (!Array.isArray(item.partOverrides) || !item.partOverrides.every((entry: unknown) => {
+        if (!entry || typeof entry !== 'object') return false
+        const override = entry as Record<string, unknown>
+        return typeof override.semanticKey === 'string' && Boolean(override.semanticKey) && Boolean(override.patch) && typeof override.patch === 'object' && !Array.isArray(override.patch)
+      }))) throw new Error('El sistema contiene personalizaciones paramétricas no válidas.')
+      if (item.suppressedPartKeys !== undefined && (!Array.isArray(item.suppressedPartKeys) || !item.suppressedPartKeys.every((key: unknown) => typeof key === 'string' && key.length > 0))) {
+        throw new Error('El sistema contiene identificadores de piezas suprimidas no válidos.')
+      }
+    }
     if (item.type === 'rackFrame' && (!validBounds(item.bounds) || !isFiniteNumber(item.levels) || item.levels < 1 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1)) {
       throw new Error('El bastidor contiene dimensiones o parámetros no válidos.')
     }
@@ -48,9 +71,12 @@ export function parseProject(raw: string): Project {
     }
   }
   for (const layer of project.layers) {
-    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string') {
+    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string' || typeof layer.visible !== 'boolean' || typeof layer.locked !== 'boolean') {
       throw new Error('El proyecto contiene una capa no válida.')
     }
+  }
+  if (!project.layers.some(layer => layer.id === 'annotations')) {
+    project.layers.push({ id: 'annotations', name: 'Cotas', visible: true, locked: false })
   }
   return project as Project
 }
