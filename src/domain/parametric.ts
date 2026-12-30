@@ -26,7 +26,7 @@ export const CONVENTIONAL_RACK_PARAMETERS: readonly RackParameterDefinition[] = 
   { key: 'palletWidthMm', label: 'Ancho de palet', unit: 'mm', required: true, min: 100, max: 3000 },
   { key: 'palletDepthMm', label: 'Fondo de palet', unit: 'mm', required: true, min: 100, max: 3000 },
   { key: 'uprightWidthMm', label: 'Ancho gráfico de montante', unit: 'mm', required: true, min: 40, max: 300 },
-  { key: 'bracePanels', label: 'Paneles de arriostramiento', unit: 'count', required: true, min: 1, max: 50 },
+  { key: 'bracePanels', label: 'Diagonales por bastidor', unit: 'count', required: true, min: 1, max: 50 },
   { key: 'includeAnchors', label: 'Mostrar símbolos de anclaje', unit: 'boolean', required: true },
   { key: 'includeProtectors', label: 'Mostrar protectores', unit: 'boolean', required: true },
 ] as const
