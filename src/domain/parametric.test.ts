@@ -62,15 +62,14 @@ describe('conventional rack parametric definition', () => {
     expect(rack.bounds.height).toBe(validInput.depthMm + 90)
   })
 
-  it('generates explicit 3D endpoints for each alternating frame diagonal', () => {
+  it('generates explicit 3D endpoints for alternating horizontal-plan diagonals', () => {
     const rack = createConventionalRack(validInput, 'rack-geometry')
     const diagonals = rack.parts.filter(part => part.kind === 'diagonal')
-    expect(diagonals).toHaveLength((validInput.bayCount + 1) * validInput.bracePanels)
-    expect(diagonals.every(part => part.axis && part.axis.start.x === part.axis.end.x)).toBe(true)
-    expect(diagonals[0].axis?.start.y).not.toBe(diagonals[0].axis?.end.y)
-    expect(diagonals[0].axis?.start.z).not.toBe(diagonals[0].axis?.end.z)
-    expect(diagonals[0].axis?.start.z).toBeLessThan(diagonals[0].axis?.end.z ?? 0)
-    expect(diagonals[1].axis?.start.z).toBeGreaterThan(diagonals[1].axis?.end.z ?? 0)
+    expect(diagonals).toHaveLength(validInput.bracePanels)
+    expect(diagonals.every(part => part.axis && part.axis.start.z === part.axis.end.z)).toBe(true)
+    expect(diagonals.every(part => part.axis && part.axis.start.x !== part.axis.end.x && part.axis.start.y !== part.axis.end.y)).toBe(true)
+    expect(diagonals[0].axis?.start.y).toBeLessThan(diagonals[0].axis?.end.y ?? 0)
+    expect(diagonals[1].axis?.start.y).toBeGreaterThan(diagonals[1].axis?.end.y ?? 0)
   })
 
 })
