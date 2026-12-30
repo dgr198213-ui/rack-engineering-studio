@@ -19,7 +19,8 @@ function projectedBounds(entity: Entity, view: View): Rect | null {
   return { x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }
 }
 function belongsToProfileFrame(part: RackSystem['parts'][number], frameIndex: number) {
- const frame = frameIndex + 1\n return part.name.startsWith(\`Montante \${frame} `) || part.name.startsWith(\`Placa base \${frame} `) || part.name.startsWith(\`Anclaje \${frame} `) || part.name.startsWith(\`Diagonal bastidor \${frame} `) || part.name.startsWith(\`Travesaño bastidor \${frame} `) || part.name === \`Protector \${frame}\`
+ const frame = frameIndex + 1
+ return part.name.startsWith('Montante ' + frame + ' ') || part.name.startsWith('Placa base ' + frame + ' ') || part.name.startsWith('Anclaje ' + frame + ' ') || part.name.startsWith('Diagonal bastidor ' + frame + ' ') || part.name.startsWith('Travesaño bastidor ' + frame + ' ') || part.name === 'Protector ' + frame
 }
 function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null, profileFrameIndex: number) {
  const color=selected?'#0d9488':'#334155'
