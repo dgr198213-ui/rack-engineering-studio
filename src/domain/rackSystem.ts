@@ -5,12 +5,15 @@ export type RackInput = Omit<RackSystem, 'id' | 'name' | 'layerId' | 'type' | 'b
 
 function makeParts(input: RackInput): RackPart[] {
   const parts: RackPart[] = []
-  const add = (semanticKey: string, kind: RackPart['kind'], name: string, x: number, y: number, z: number, width: number, depth: number, height: number) => {
-    parts.push({ id: `part:${semanticKey}`, semanticKey, kind, name, x, y, z, width, depth, height })
+  const add = (semanticKey: string, kind: RackPart['kind'], name: string, x: number, y: number, z: number, width: number, depth: number, height: number, sectionProfile?: RackPart['sectionProfile']) => {
+    parts.push({ id: `part:${semanticKey}`, semanticKey, kind, name, x, y, z, width, depth, height, ...(sectionProfile ? { sectionProfile } : {}) })
   }
   const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm), frontY = depthMm - post, beamDepth = 100, beamHeight = 120, base = 160
-  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)\n  const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }\n  const braceSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: 40, depthMm: 28, thicknessMm: 2, lipMm: 8, provenance: 'generic-illustrative', manufacturer: null }\n  const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
+  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)
+  const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }
+  const braceSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: 40, depthMm: 28, thicknessMm: 2, lipMm: 8, provenance: 'generic-illustrative', manufacturer: null }
+  const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
 
   for (let frame = 0; frame <= bayCount; frame++) {
     const x = frame * bayWidthMm
