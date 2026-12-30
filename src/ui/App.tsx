@@ -329,7 +329,7 @@ export default function App() {
     anchor.download = `${data.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}.dxf`
     anchor.click()
     URL.revokeObjectURL(url)
-    setStatus('Plano DXF R12 exportado en milímetros')
+    setStatus('Plano DXF 2000 exportado en milímetros')
   }
 
   function exportProject() {
