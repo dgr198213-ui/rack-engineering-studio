@@ -79,5 +79,8 @@ export function parseProject(raw: string): Project {
   if (!project.layers.some(layer => layer.id === 'annotations')) {
     project.layers.push({ id: 'annotations', name: 'Cotas', visible: true, locked: false })
   }
-  // Rebuild generated rack members on import so legacy projects gain the current bracing,\n  // section previews and connector assemblies while retaining explicit overrides/suppressions.\n  project.entities = project.entities.map(entity => entity.type === 'rackSystem' ? regenerateRackSystem(entity) : entity)\n  return project as Project
+  // Rebuild generated rack members on import so legacy projects gain the current bracing,
+  // section previews and connector assemblies while retaining explicit overrides/suppressions.
+  project.entities = project.entities.map(entity => entity.type === 'rackSystem' ? regenerateRackSystem(entity) : entity)
+  return project as Project
 }
