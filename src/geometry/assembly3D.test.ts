@@ -46,7 +46,9 @@ describe('rack 3D assembly', () => {
     const assembly = buildRackAssembly3D(rack)
     const beams = rack.parts.filter(part => part.kind === 'beam')
     expect(assembly.connectionCount).toBe(beams.length * 14)
-    expect(assembly.components).toHaveLength(rack.parts.length)\n    expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)\n    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
+    expect(assembly.components).toHaveLength(rack.parts.length)
+    expect(rack.parts.filter(part => part.kind === 'connectorHook')).toHaveLength(beams.length * 6)
+    expect(rack.parts.filter(part => part.kind === 'lockingPin')).toHaveLength(beams.length * 2)
   })
 
   it('includes extruded generic section wireframes in assembly bounds', () => {
