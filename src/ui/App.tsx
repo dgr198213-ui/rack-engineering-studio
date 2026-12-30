@@ -42,7 +42,7 @@ export default function App() {
   const isLayerLocked = (layerId: string) => project.layers.find(layer => layer.id === layerId)?.locked === true
   const resolveSnap = (point: Point): Point => {
     if (!snapEnabled) return point
-    const objectSnap = findObjectSnap(project.entities, point, 10 / Math.max(scale, 0.001))
+    const objectSnap = findObjectSnap(visibleEntities, point, 10 / Math.max(scale, 0.001))
     return objectSnap?.point ?? { x: snap(point.x), y: snap(point.y) }
   }
 
