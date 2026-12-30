@@ -27,6 +27,13 @@ describe('RES project persistence', () => {
     expect(parseProject(serializeProject(project))).toEqual(project)
   })
 
+  it('adds the annotation layer when importing a legacy project without it', () => {
+    const project = createProject('Legacy project')
+    project.layers = project.layers.filter(layer => layer.id !== 'annotations')
+    const imported = parseProject(serializeProject(project))
+    expect(imported.layers.some(layer => layer.id === 'annotations' && layer.name === 'Cotas')).toBe(true)
+  })
+
   it('round-trips persistent 2D dimensions', () => {
     const project = createProject('Dimensioned layout')
     project.entities.push({
