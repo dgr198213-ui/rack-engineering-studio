@@ -15,7 +15,9 @@ type Props = {
 }
 
 function projectedBounds(entity: Entity, view: View): Rect | null {
-  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null\n  if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null\n  if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
+  if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
+  if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null
+  if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
   if (entity.type !== 'rackSystem') return view === 'plan' && entity.type !== 'wall' ? entity.bounds : null
   if (view === 'plan') return entity.bounds
   if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
@@ -143,15 +145,26 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom }: Props) {
+export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onCreateAngularDimension, onCreateDimensionChain, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
-  const [dimensionStart, setDimensionStart] = useState<Point | null>(null)\n  const [angularPoints, setAngularPoints] = useState<Point[]>([])\n  const [chainPoints, setChainPoints] = useState<Point[]>([])
+  const [dimensionStart, setDimensionStart] = useState<Point | null>(null)
+  const [angularPoints, setAngularPoints] = useState<Point[]>([])
+  const [chainPoints, setChainPoints] = useState<Point[]>([])
   const visibleEntities = entities.filter(entity => layers.find(layer => layer.id === entity.layerId)?.visible !== false)
   const isLayerLocked = (entity: Entity) => layers.find(layer => layer.id === entity.layerId)?.locked === true
 
-  useEffect(() => { setDimensionStart(null); setAngularPoints([]); setChainPoints([]) }, [tool, view])\n\n  useEffect(() => {\n    const finish = (event: KeyboardEvent) => {\n      if (event.key === 'Escape') { setChainPoints([]); setAngularPoints([]); setDimensionStart(null) }\n      if (tool === 'dimensionChain' && event.key === 'Enter' && chainPoints.length >= 2) { event.preventDefault(); onCreateDimensionChain(chainPoints); setChainPoints([]) }\n    }\n    window.addEventListener('keydown', finish)\n    return () => window.removeEventListener('keydown', finish)\n  }, [tool, chainPoints, onCreateDimensionChain])
+  useEffect(() => { setDimensionStart(null); setAngularPoints([]); setChainPoints([]) }, [tool, view])
+
+  useEffect(() => {
+    const finish = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setChainPoints([]); setAngularPoints([]); setDimensionStart(null) }
+      if (tool === 'dimensionChain' && event.key === 'Enter' && chainPoints.length >= 2) { event.preventDefault(); onCreateDimensionChain(chainPoints); setChainPoints([]) }
+    }
+    window.addEventListener('keydown', finish)
+    return () => window.removeEventListener('keydown', finish)
+  }, [tool, chainPoints, onCreateDimensionChain])
 
   useEffect(() => {
     const canvas = ref.current
@@ -177,7 +190,9 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of visibleEntities) {
         const selected = entity.id === selectedId || selectedIds.includes(entity.id)
-        if (entity.type === 'dimension') { if (view === 'plan') drawDimension(ctx, entity, point, selected); continue }\n        if (entity.type === 'angularDimension') { if (view === 'plan') drawAngularDimension(ctx, entity, point, selected); continue }\n        if (entity.type === 'dimensionChain') { if (view === 'plan') drawDimensionChain(ctx, entity, point, selected); continue }
+        if (entity.type === 'dimension') { if (view === 'plan') drawDimension(ctx, entity, point, selected); continue }
+        if (entity.type === 'angularDimension') { if (view === 'plan') drawAngularDimension(ctx, entity, point, selected); continue }
+        if (entity.type === 'dimensionChain') { if (view === 'plan') drawDimensionChain(ctx, entity, point, selected); continue }
         if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId,profileFrameIndex);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
