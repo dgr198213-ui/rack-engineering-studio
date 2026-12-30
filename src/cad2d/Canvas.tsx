@@ -11,7 +11,7 @@ type Props = {
   selectedIds: string[]; onSelectMany: (ids: string[]) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
   onPlace: (point: Point) => void; onCreateDimension: (start: Point, end: Point) => void; onSelect: (id: string | null) => void
-  onMoveMany: (ids: string[], delta: Point) => void
+  onMoveMany: (ids: string[], delta: Point) => void; onMoveStart: () => void; onMoveEnd: () => void
 }
 
 function projectedBounds(entity: Entity, view: View): Rect | null {
@@ -120,7 +120,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onSelect, onSelectPart, onMoveMany, onPan, onZoom }: Props) {
+export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
@@ -248,7 +248,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     if (part) { onSelect(part.system.id); onSelectPart(part.partId); drag.current = null; return }
     onSelectPart(null)
     onSelect(found?.id ?? null)
-    if (found && view === 'plan' && !isLayerLocked(found)) { drag.current = { ids: selectedIds.includes(found.id) && selectedIds.length > 1 ? selectedIds.filter(id => visibleEntities.some(entity => entity.id === id && !isLayerLocked(entity))) : [found.id], last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
+    if (found && view === 'plan' && !isLayerLocked(found)) { onMoveStart(); drag.current = { ids: selectedIds.includes(found.id) && selectedIds.length > 1 ? selectedIds.filter(id => visibleEntities.some(entity => entity.id === id && !isLayerLocked(entity))) : [found.id], last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
   }
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
     if (pan.current) { const next={x:event.clientX,y:event.clientY}; onPan({x:next.x-pan.current.last.x,y:next.y-pan.current.last.y}); pan.current.last=next; return }
@@ -258,6 +258,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     if (Math.abs(delta.x) + Math.abs(delta.y) > 0) { onMoveMany(drag.current.ids, delta); drag.current.last = point }
   }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    if (drag.current) onMoveEnd()
     drag.current = null
     pan.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
