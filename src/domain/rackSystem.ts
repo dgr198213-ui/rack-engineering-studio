@@ -10,12 +10,12 @@ function makeParts(input: RackInput): RackPart[] {
   }
   const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm), frontY = depthMm - post, beamDepth = 100, beamHeight = 120, base = 160
-  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)
+  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)\n  const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }\n  const braceSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: 40, depthMm: 28, thicknessMm: 2, lipMm: 8, provenance: 'generic-illustrative', manufacturer: null }\n  const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
 
   for (let frame = 0; frame <= bayCount; frame++) {
     const x = frame * bayWidthMm
     for (const [side, y] of [['front', frontY], ['rear', 0]] as const) {
-      add(`frame:${frame + 1}:upright:${side}`, 'upright', `Montante ${frame + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x - post / 2, y, 0, post, post, heightMm)
+      add(`frame:${frame + 1}:upright:${side}`, 'upright', `Montante ${frame + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x - post / 2, y, 0, post, post, heightMm, uprightSection)
       add(`frame:${frame + 1}:base-plate:${side}`, 'basePlate', `Placa base ${frame + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x - post / 2, y - post / 2, 0, base, base, 12)
       if (input.includeAnchors) {
         for (const [anchorIndex, ax] of [x - post / 2 + 25, x + post / 2 - 25].entries()) {
@@ -37,7 +37,7 @@ function makeParts(input: RackInput): RackPart[] {
       const key = `frame:${frame + 1}:panel:${panel + 1}`
       add(`${key}:diagonal`, 'diagonal', `Diagonal bastidor ${frame + 1} ${panel + 1}`,
         x - braceThickness / 2, Math.min(start.y, end.y), Math.min(start.z, end.z),
-        braceThickness, Math.abs(end.y - start.y), Math.abs(end.z - start.z))
+        braceThickness, Math.abs(end.y - start.y), Math.abs(end.z - start.z), braceSection)
       parts[parts.length - 1].axis = { start, end }
     }
 
@@ -46,7 +46,7 @@ function makeParts(input: RackInput): RackPart[] {
       const start = { x, y: post / 2, z: z + braceThickness / 2 }
       const end = { x, y: depthMm - post / 2, z: z + braceThickness / 2 }
       add(`frame:${frame + 1}:tie:${position}`, 'horizontal', `Travesaño bastidor ${frame + 1} ${position}`,
-        x - braceThickness / 2, post / 2, z, braceThickness, depthMm - post, braceThickness)
+        x - braceThickness / 2, post / 2, z, braceThickness, depthMm - post, braceThickness, braceSection)
       parts[parts.length - 1].axis = { start, end }
     }
   }
@@ -56,7 +56,7 @@ function makeParts(input: RackInput): RackPart[] {
     for (let level = 0; level < levels; level++) {
       const z = (level + 1) * heightMm / (levels + 1)
       for (const side of ['front', 'rear'] as const) {
-        add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? frontY - 20 : -beamDepth + 20, z, width, beamDepth, beamHeight)
+        add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? frontY - 20 : -beamDepth + 20, z, width, beamDepth, beamHeight, beamSection)
       }
       const slot = width / palletsPerLevel, pw = Math.min(palletWidthMm, slot * .88), pd = Math.min(palletDepthMm, depthMm * .82)
       for (let pallet = 0; pallet < palletsPerLevel; pallet++) {
@@ -68,12 +68,32 @@ function makeParts(input: RackInput): RackPart[] {
   for (const beam of parts.filter(part => part.kind === 'beam')) {
     const match = beam.semanticKey?.match(/^bay:(\d+):level:(\d+):beam:(front|rear)$/)
     if (!match) continue
-    const bay = Number(match[1]), side = match[3]
+    const bay = Number(match[1]), level = Number(match[2]), side = match[3]
     const left = parts.find(part => part.semanticKey === `frame:${bay}:upright:${side}`)
     const right = parts.find(part => part.semanticKey === `frame:${bay + 1}:upright:${side}`)
-    if (left && right) beam.connections = [
-      { targetPartId: left.id, role: 'beam-end-left', family: 'generic-beam-to-upright', manufacturerDetail: 'unspecified' },
-      { targetPartId: right.id, role: 'beam-end-right', family: 'generic-beam-to-upright', manufacturerDetail: 'unspecified' },
+    if (!left || !right) continue
+    const connectorIds: string[] = []
+    for (const [end, frameNumber, upright] of [['left', bay, left], ['right', bay + 1, right]] as const) {
+      const connectorKey = `bay:${bay}:level:${level}:beam:${side}:connector:${end}`
+      const connectorX = end === 'left' ? beam.x - 10 : beam.x + beam.width - 2
+      const connectorY = beam.y + (beam.depth - 70) / 2
+      const connectorZ = beam.z + beam.height / 2 - 70
+      add(connectorKey, 'connector', `Conector bastidor ${frameNumber} vano ${bay} nivel ${level} ${side}`, connectorX, connectorY, connectorZ, 12, 70, 140)
+      const connector = parts[parts.length - 1]
+      connectorIds.push(connector.id)
+      connector.connections = [
+        { targetPartId: beam.id, role: 'connector-to-beam', family: 'generic-beam-connector', manufacturerDetail: 'unspecified' },
+        { targetPartId: upright.id, role: 'connector-to-upright', family: 'generic-connector-to-upright', manufacturerDetail: 'unspecified' },
+      ]
+      const pinKey = `${connectorKey}:locking-pin`
+      add(pinKey, 'lockingPin', `Seguro larguero bastidor ${frameNumber} vano ${bay} nivel ${level}`, connectorX + 2, connectorY + 29, connectorZ + 116, 8, 12, 24)
+      parts[parts.length - 1].connections = [
+        { targetPartId: connector.id, role: 'locking-pin-to-connector', family: 'generic-locking-pin', manufacturerDetail: 'unspecified' },
+      ]
+    }
+    beam.connections = [
+      { targetPartId: connectorIds[0], role: 'beam-end-left', family: 'generic-beam-connector', manufacturerDetail: 'unspecified' },
+      { targetPartId: connectorIds[1], role: 'beam-end-right', family: 'generic-beam-connector', manufacturerDetail: 'unspecified' },
     ]
   }
   return parts
