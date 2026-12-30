@@ -8,7 +8,8 @@ const colors: Record<string, string> = {
   upright: '#475569', beam: '#1d4ed8', diagonal: '#64748b', horizontal: '#94a3b8',
   basePlate: '#78716c', anchor: '#d97706', protector: '#f59e0b', pallet: '#cbd5e1', connector: '#ea580c', connectorHook: '#c2410c', lockingPin: '#0f766e',
 }
-const renderOrder: Record<string, number> = { beam: 1, connector: 2, connectorHook: 3, lockingPin: 4 }\nconst edges: [number, number][] = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
+const renderOrder: Record<string, number> = { beam: 1, connector: 2, connectorHook: 3, lockingPin: 4 }
+const edges: [number, number][] = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
 
 export default function Rack3DView({ system, selectedPartId, onSelectPart }: Props) {
   const [yaw, setYaw] = useState(-0.68)
