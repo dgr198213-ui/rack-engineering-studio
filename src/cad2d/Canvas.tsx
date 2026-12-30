@@ -7,6 +7,7 @@ export type View = 'plan' | 'elevation' | 'profile'
 type Props = {
   entities: Entity[]; scale: number; origin: Point; tool: Tool; selectedId: string | null; view: View
   selectedPartId: string | null; onSelectPart: (id: string | null) => void; profileFrameIndex: number
+  selectedIds: string[]; onSelectMany: (ids: string[]) => void
   onPan: (delta: Point) => void; onZoom: (factor: number, anchor: Point) => void
   onPlace: (point: Point) => void; onSelect: (id: string | null) => void
   onMove: (id: string, delta: Point) => void
@@ -84,7 +85,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, onPlace, onSelect, onSelectPart, onMove, onPan, onZoom }: Props) {
+export default function Canvas({ entities, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onSelect, onSelectPart, onMove, onPan, onZoom }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: string; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
@@ -112,7 +113,7 @@ export default function Canvas({ entities, scale, origin, tool, selectedId, sele
       }
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
       for (const entity of entities) {
-        const selected = entity.id === selectedId
+        const selected = entity.id === selectedId || selectedIds.includes(entity.id)
         if (entity.type === 'rackSystem') { const b=projectedBounds(entity,view); if(b){drawSystem(ctx,entity,point,selected,view,selectedPartId,profileFrameIndex);const p=point({x:b.x,y:b.y+b.height});ctx.fillStyle='#334155';ctx.font='11px sans-serif';ctx.fillText(entity.name,p.x+4,p.y-5)} continue }
         if (view !== 'plan') continue
         if (entity.type === 'wall') {
