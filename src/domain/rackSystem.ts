@@ -10,7 +10,8 @@ function makeParts(input: RackInput): RackPart[] {
   }
   const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm), frontY = depthMm - post, beamDepth = 100, beamHeight = 120, base = 160
-  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)\n  const planBraceSegments = createHorizontalBracing(bayCount * bayWidthMm, depthMm, bayCount)
+  const braceSegments = createFrameBracing(depthMm, heightMm, post, input.bracePanels)
+  const planBraceSegments = createHorizontalBracing(bayCount * bayWidthMm, depthMm, bayCount)
   const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }
   const braceSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: 40, depthMm: 28, thicknessMm: 2, lipMm: 8, provenance: 'generic-illustrative', manufacturer: null }
   const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
