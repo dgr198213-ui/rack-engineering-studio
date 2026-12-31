@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildRackAssembly3D } from '../geometry/assembly3D'
 import {
+  createCantileverRack,
   createDriveInRack,
   createPushBackRack,
   createPalletLiveRack,
@@ -23,6 +24,32 @@ const baseInput = {
   includeAnchors: true,
   includeProtectors: true,
 }
+
+describe('cantilever rack', () => {
+  it('keeps arm overhangs in depth and not in row length', () => {
+    const system = createCantileverRack({
+      ...baseInput, columnCount: 3, columnSpacingMm: 2000, armLengthMm: 1200,
+    }, 'test-cantilever')
+    expect(system.bounds.width).toBe(4090)
+    expect(system.bounds.height).toBe(3590)
+    const arms = system.parts.filter(part => part.kind === 'cantileverArm')
+    expect(arms.length).toBe(3 * baseInput.levels * 2 * 2)
+    const minY = Math.min(...arms.map(part => part.y))
+    const maxY = Math.max(...arms.map(part => part.y + part.depth))
+    expect(minY).toBeLessThan(0)
+    expect(maxY).toBeGreaterThan(baseInput.depthMm)
+  })
+
+  it('preserves cantilever origin and extents after regeneration', () => {
+    const system = createCantileverRack({
+      ...baseInput, columnCount: 3, columnSpacingMm: 2000, armLengthMm: 1200,
+    }, 'test-cantilever')
+    const regenerated = regenerateRackSystem(system)
+    expect(regenerated.bounds).toEqual(system.bounds)
+    expect(regenerated.parts.map(part => [part.semanticKey, part.x, part.y, part.z]))
+      .toEqual(system.parts.map(part => [part.semanticKey, part.x, part.y, part.z]))
+  })
+})
 
 describe('drive-in rack', () => {
   it('creates a drive-in rack with correct typology', () => {

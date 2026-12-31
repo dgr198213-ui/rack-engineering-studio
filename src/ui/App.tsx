@@ -150,8 +150,13 @@ export default function App() {
       if (entity.type === 'dimensionChain') return target === 'plan' ? [dimensionChainBounds(entity)] : []
       if (entity.type === 'rackSystem') {
         if (target === 'plan') return [entity.bounds]
-        if (target === 'elevation') return [{ x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }]
-        return [{ x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }]
+        if (target === 'elevation') return [{
+          x: entity.bounds.x,
+          y: 0,
+          width: entity.bounds.width,
+          height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm,
+        }]
+        return [{ x: entity.bounds.y, y: 0, width: entity.bounds.height, height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm }]
       }
       return target === 'plan' ? [entity.bounds] : []
     })
@@ -537,6 +542,7 @@ export default function App() {
             setSelectedPartId(null)
             setTool('select')
             setView('plan')
+            requestAnimationFrame(() => fitView('plan'))
           }}
           isLayerLocked={isLayerLocked}
           setStatus={setStatus}
@@ -572,7 +578,7 @@ export default function App() {
       </aside>
       <section className="drawing">
         <div className="workspace-mode-tabs"><button className={workspaceMode === 'model' ? 'active' : ''} onClick={() => setWorkspaceMode('model')}>Modelo</button><button className={workspaceMode === 'layout' ? 'active' : ''} onClick={() => setWorkspaceMode('layout')}>Presentación / Lámina</button></div>
-        {workspaceMode === 'model' ? <div className="model-workspace">
+        {workspaceMode === 'model' ? <div className={show3D ? "model-workspace model-workspace-3d" : "model-workspace"}>
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
         {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <><Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/><StlExportPanel system={rack} setStatus={setStatus}/></> : <div className="empty-3d">Añade o selecciona un sistema para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas} onContextMenu={handleContextMenu}/ >}

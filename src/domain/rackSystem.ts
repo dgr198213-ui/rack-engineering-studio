@@ -617,10 +617,11 @@ export function createCantileverRack(input: RackInput, id: string): RackSystem {
   const columnCount = input.columnCount ?? 3
   const columnSpacingMm = input.columnSpacingMm ?? 2000
   const armLengthMm = input.armLengthMm ?? 1200
-  const totalWidth = (columnCount - 1) * columnSpacingMm + post + armLengthMm * 2
+  const totalWidth = (columnCount - 1) * columnSpacingMm + post
   return {
     id, name: 'Sistema cantiléver', layerId: 'equipment', type: 'rackSystem', typology: 'cantilever',
-    bounds: { x: input.x - post / 2 - armLengthMm, y: input.y - post / 2 - armLengthMm, width: totalWidth, height: input.depthMm + post + armLengthMm * 2 },
+    // Arms extend along depth (Y), never along the row length (X).
+    bounds: { x: input.x - post / 2, y: input.y - post - armLengthMm, width: totalWidth, height: input.depthMm + post + armLengthMm * 2 },
     bayCount: columnCount - 1, bayWidthMm: columnSpacingMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: 0, palletWidthMm: 0, palletDepthMm: 0,
     uprightWidthMm: input.uprightWidthMm, bracePanels: 0, includeAnchors: input.includeAnchors, includeProtectors: false,
@@ -701,7 +702,13 @@ export function createMezzanineRack(input: RackInput, id: string): RackSystem {
 export function regenerateRackSystem(system: RackSystem): RackSystem {
   const post = Math.max(70, system.uprightWidthMm)
   // bounds stores the outer extent (origin minus half an upright), not the generator origin.
-  const input = { ...system, x: system.bounds.x + post / 2, y: system.bounds.y + post / 2 }
+  const input = {
+    ...system,
+    x: system.bounds.x + post / 2,
+    y: system.typology === 'cantilever'
+      ? system.bounds.y + post + (system.armLengthMm ?? 1200)
+      : system.bounds.y + post / 2,
+  }
   const typology = system.typology ?? 'conventional'
   let generated: RackPart[]
   switch (typology) {
@@ -723,7 +730,7 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     const columnCount = system.columnCount ?? 3
     const columnSpacingMm = system.columnSpacingMm ?? 2000
     const armLengthMm = system.armLengthMm ?? 1200
-    const totalWidth = (columnCount - 1) * columnSpacingMm + post + armLengthMm * 2
+    const totalWidth = (columnCount - 1) * columnSpacingMm + post
     return {
       ...system,
       bounds: { ...system.bounds, width: totalWidth, height: system.depthMm + post + armLengthMm * 2 },
