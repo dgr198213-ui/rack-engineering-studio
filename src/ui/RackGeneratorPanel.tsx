@@ -121,7 +121,7 @@ export default function RackGeneratorPanel({ onAddSystem, isLayerLocked, setStat
                 type="number"
                 min={param.min}
                 max={param.max}
-                step={param.unit === 'count' ? 1 : 10}
+                step={param.unit === 'count' ? 1 : param.unit === 'percent' ? 0.1 : 10}
                 value={Number(values[param.key] ?? param.defaultValue ?? 0)}
                 onChange={e => handleValueChange(param.key, Number(e.target.value))}
               />
