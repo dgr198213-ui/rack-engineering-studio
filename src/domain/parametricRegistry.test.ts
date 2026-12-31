@@ -71,6 +71,17 @@ describe('parametricRegistry', () => {
     expect(issues).toHaveLength(0)
   })
 
+  it('uses a dedicated mezzanine parameter set and validates its geometry', () => {
+    const values = getDefaultValues('mezzanine')
+    expect(values.bayWidthMm).toBe(4000)
+    expect(values.includeStair).toBe(true)
+    expect(validateTypologyValues('mezzanine', values)).toHaveLength(0)
+    const invalid = { ...values, includeStair: 'yes' }
+    expect(validateTypologyValues('mezzanine', invalid).some(issue => issue.field === 'includeStair')).toBe(true)
+    const shallowFrame = { ...values, heightMm: 1800, mainBeamDepthMm: 800, deckThicknessMm: 150 }
+    expect(validateTypologyValues('mezzanine', shallowFrame).some(issue => issue.code === 'MEZZANINE_FRAME_TOO_TALL')).toBe(true)
+  })
+
   it('returns default values for a typology', () => {
     const defaults = getDefaultValues('conventional')
     expect(defaults.bayCount).toBe(3)
