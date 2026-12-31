@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildRackAssembly3D } from '../geometry/assembly3D'
 import {
   createDriveInRack,
   createPushBackRack,
@@ -140,9 +141,19 @@ describe('mezzanine rack', () => {
     expect(system.parts.some(p => p.semanticKey === 'mezzanine:guard-rail:rear:1')).toBe(false)
   })
 
-  it('has increased height for platform', () => {
-    const system = createMezzanineRack(baseInput, 'test-mezzanine')
-    expect(system.heightMm).toBeGreaterThan(baseInput.heightMm)
+  it('keeps platform elevation stable and extends guardrails above it', () => {
+    const system = createMezzanineRack({ ...baseInput, heightMm: 3000 }, 'test-mezzanine')
+    expect(system.heightMm).toBe(3000)
+    const top = Math.max(...system.parts.map(part => part.z + part.height))
+    expect(top).toBeGreaterThan(3000 + (system.railingHeightMm ?? 1100))
+  })
+
+  it('builds valid 3D geometry for the full mezzanine assembly', () => {
+    const system = createMezzanineRack({ ...baseInput, bayWidthMm: 4000, depthMm: 6000, heightMm: 3000 }, 'test-mezzanine-3d')
+    const assembly = buildRackAssembly3D(system)
+    expect(assembly.components).toHaveLength(system.parts.length)
+    expect(assembly.bounds.min.y).toBeLessThan(0)
+    expect(assembly.bounds.max.z).toBeGreaterThan(3000)
   })
 
   it('regenerates correctly', () => {
