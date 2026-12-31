@@ -705,10 +705,11 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     }
   }
   if (typology === 'mezzanine') {
+    const mezzaninePost = Math.max(80, system.uprightWidthMm)
     const stairRun = system.includeStair ? (system.stairRunMm ?? 3000) : 0
     return {
       ...system,
-      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post + stairRun },
+      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + mezzaninePost, height: system.depthMm + mezzaninePost + stairRun },
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,
