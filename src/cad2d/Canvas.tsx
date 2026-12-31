@@ -78,7 +78,18 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
     continue
    }
    if(p.kind==='diagonal'&&p.name.startsWith('Diagonal horizontal planta')&&p.axis){ctx.strokeStyle='#64748b';line(b.x+p.axis.start.x,b.y+p.axis.start.y,b.x+p.axis.end.x,b.y+p.axis.end.y);continue}
-   if(['upright','cantileverColumn','cantileverArm','basePlate','anchor','protector','beam','horizontal','pallet','connector','connectorHook','lockingPin'].includes(p.kind)){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':p.kind==='horizontal'?'#64748b':color;rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)}
+   if(['upright','cantileverColumn','cantileverArm','basePlate','anchor','protector','beam','horizontal','pallet','connector','connectorHook','lockingPin'].includes(p.kind)){
+    if(p.kind==='cantileverArm'){
+     const a=point({x,y:y+p.depth}),b=point({x:x+p.width,y})
+     ctx.fillStyle=selected?'#0f766e':'#d97706';ctx.strokeStyle=selected?'#115e59':'#92400e';ctx.lineWidth=1.6
+     ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y))
+     ctx.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y))
+     ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()
+    }else{
+     ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':p.kind==='horizontal'?'#64748b':color
+     rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)
+    }
+   }
   }
  }else if(view==='elevation'){
   const offset=cantileverPlanOffset(system);const x0=system.bounds.x+offset.x;const top=point({x:x0,y:overallHeight}),bottom=point({x:x0+system.bounds.width,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
