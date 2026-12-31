@@ -14,7 +14,7 @@ export type RackComponentKind = 'beam' | 'diagonal' | 'horizontal' | 'basePlate'
 export type RackComponent = Base & { type: 'rackComponent'; componentKind: RackComponentKind; bounds: Rect & { width: number; height: number }; thicknessMm: number }
 export type RackPartKind = 'upright' | 'beam' | 'diagonal' | 'horizontal' | 'basePlate' | 'anchor' | 'protector' | 'pallet' | 'connector' | 'connectorHook' | 'lockingPin' | 'cantileverArm' | 'cantileverColumn'
 export type Vec3 = { x: number; y: number; z: number }
-export type RackPartSectionProfile = ({ shape: 'c-channel'; widthMm: number; depthMm: number; thicknessMm: number; lipMm: number } | { shape: 'rectangular-hollow' | 'angle'; widthMm: number; depthMm: number; thicknessMm: number }) & { provenance: 'generic-illustrative'; manufacturer: null }
+export type RackPartSectionProfile = ({ shape: 'c-channel'; widthMm: number; depthMm: number; thicknessMm: number; lipMm: number } | { shape: 'rectangular-hollow' | 'angle'; widthMm: number; depthMm: number; thicknessMm: number } | { shape: 'i-section'; widthMm: number; depthMm: number; thicknessMm: number; webThicknessMm: number }) & { provenance: 'generic-illustrative'; manufacturer: null }
 export type RackPartConnection = { targetPartId: string; role: 'beam-end-left' | 'beam-end-right' | 'connector-to-beam' | 'connector-to-upright' | 'locking-pin-to-connector' | 'hook-to-connector'; family: 'generic-beam-to-upright' | 'generic-beam-connector' | 'generic-connector-to-upright' | 'generic-locking-pin' | 'generic-hook-to-connector'; manufacturerDetail: 'unspecified' }
 export type RackPart = {
   id: string

@@ -67,6 +67,7 @@ describe('renderer-neutral rack part geometry', () => {
     ['C channel', { shape: 'c-channel' as const, widthMm: 90, depthMm: 70, thicknessMm: 2, lipMm: 12 }],
     ['rectangular hollow', { shape: 'rectangular-hollow' as const, widthMm: 80, depthMm: 60, thicknessMm: 3 }],
     ['angle', { shape: 'angle' as const, widthMm: 60, depthMm: 60, thicknessMm: 5 }],
+    ['I section', { shape: 'i-section' as const, widthMm: 160, depthMm: 240, thicknessMm: 12, webThicknessMm: 8 }],
   ])('builds a closed triangulated solid for %s', (_label, profile) => {
     const geometry = rackPartToGeometry3D({
       ...upright,
