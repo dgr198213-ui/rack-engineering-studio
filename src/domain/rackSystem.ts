@@ -544,6 +544,19 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
     }
   }
 
+  // Shift all generated members into the expanded entity bounds so the stair remains selectable in 2D.
+  if (stairRun > 0) {
+    for (const part of parts) {
+      part.y += stairRun
+      if (part.axis) {
+        part.axis = {
+          start: { ...part.axis.start, y: part.axis.start.y + stairRun },
+          end: { ...part.axis.end, y: part.axis.end.y + stairRun },
+        }
+      }
+    }
+  }
+
   return parts
 }
 
