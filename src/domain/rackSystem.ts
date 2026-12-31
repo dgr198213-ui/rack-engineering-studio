@@ -392,12 +392,12 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
         { start: { x, y: y + column / 2, z: 0 }, end: { x, y: y + column / 2, z: beamZ } })
       add(`mezzanine:base:${grid + 1}:${side}`, 'basePlate',
         `Placa base pilar ${grid + 1} ${side}`,
-        x - 150, y - (150 - column) / 2, 0, 300, 300, 20)
+        x - 150, y + column / 2 - 150, 0, 300, 300, 20)
       if (input.includeAnchors) {
-        for (const [index, dx] of [-100, 100].entries()) {
+        for (const [index, [dx, dy]] of [[-100, -100], [100, -100], [-100, 100], [100, 100]].entries()) {
           add(`mezzanine:anchor:${grid + 1}:${side}:${index + 1}`, 'anchor',
             `Anclaje pilar ${grid + 1} ${side} ${index + 1}`,
-            x + dx - 12, y + column / 2 - 12, 0, 24, 24, 60)
+            x + dx - 12, y + column / 2 + dy - 12, 0, 24, 24, 60)
         }
       }
     }
@@ -565,7 +565,7 @@ export function createConventionalRack(input: RackInput, id: string): RackSystem
   return {
     id, name: 'Sistema convencional', layerId: 'equipment', type: 'rackSystem', typology: 'conventional',
     bounds: { x: input.x - post / 2, y: input.y - post / 2, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post },
-    bayCount: normalized.bayCount, bayWidthMm: normalized.bayWidthMm, depthMm: normalized.depthMm, heightMm: normalized.heightMm,
+    bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
     partOverrides: [], suppressedPartKeys: [], parts: makeParts(input),
@@ -646,7 +646,7 @@ export function createMezzanineRack(input: RackInput, id: string): RackSystem {
     id, name: 'Entreplanta', layerId: 'equipment', type: 'rackSystem', typology: 'mezzanine',
     bounds: { x: input.x - post / 2, y: input.y - post / 2 - stairRun, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post + stairRun },
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
-    levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
+    levels: 1, palletsPerLevel: 0, palletWidthMm: 0, palletDepthMm: 0,
     uprightWidthMm: normalized.uprightWidthMm, bracePanels: 0, includeAnchors: normalized.includeAnchors, includeProtectors: false,
     platformHeightMm: normalized.platformHeightMm,
     mainBeamWidthMm: normalized.mainBeamWidthMm, mainBeamDepthMm: normalized.mainBeamDepthMm,
