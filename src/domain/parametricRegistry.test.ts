@@ -56,6 +56,18 @@ describe('parametricRegistry', () => {
     expect(issues.some(i => i.field === 'bayWidthMm')).toBe(true)
   })
 
+  it('provides dedicated drive-in depth positions and valid channel defaults', () => {
+    const defaults = getDefaultValues('drive-in')
+    expect(defaults.depthPositions).toBe(5)
+    expect(defaults.depthMm).toBe(6500)
+    expect(validateTypologyValues('drive-in', defaults)).toHaveLength(0)
+  })
+
+  it('rejects drive-in channels that cannot fit a pallet in each depth position', () => {
+    const values = { ...getDefaultValues('drive-in'), depthMm: 3000, depthPositions: 5 }
+    expect(validateTypologyValues('drive-in', values).some(issue => issue.code === 'DRIVE_IN_PALLET_DEPTH_EXCEEDS_SLOT')).toBe(true)
+  })
+
   it('validates cantilever rack parameters', () => {
     const validValues = {
       armCount: 2,

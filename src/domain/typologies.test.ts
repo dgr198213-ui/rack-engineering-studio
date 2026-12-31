@@ -32,7 +32,7 @@ describe('drive-in rack', () => {
 
   it('generates guide rails and rear-only beams', () => {
     const system = createDriveInRack(baseInput, 'test-drivein')
-    const guideRails = system.parts.filter(p => p.name.includes('Guía drive-in'))
+    const guideRails = system.parts.filter(p => p.name.includes('Guía longitudinal drive-in'))
     const beams = system.parts.filter(p => p.kind === 'beam')
     const frontBeams = beams.filter(b => b.name.includes('frente'))
     const rearBeams = beams.filter(b => b.name.includes('fondo'))
