@@ -203,21 +203,38 @@ function makeDriveInParts(input: RackInput): RackPart[] {
     }
   }
 
-  // Drive-in: rails on the floor for forklift guidance, beams only at rear
+  // Drive-in: longitudinal pallet support rails run into the channel, not across its width.
+  const depthPositions = input.depthPositions ?? 3
+  const clearDepth = depthMm - 2 * post
+  const depthSlot = clearDepth / depthPositions
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
-    // Floor guide rails
-    for (const railY of [post, depthMm - post - 40]) {
-      add(`bay:${bay + 1}:guide-rail:${railY}`, 'horizontal', `Guía drive-in vano ${bay + 1}`, x, railY, 0, width, 40, 20, railSection)
+    const slot = width / palletsPerLevel
+    const pw = Math.min(palletWidthMm, slot * .88)
+    const pd = Math.min(palletDepthMm, depthSlot * .92)
+    // Floor guide rails run longitudinally along the forklift channel.
+    for (const [side, railX] of [['left', x + 20], ['right', x + width - 60]] as const) {
+      add(`bay:${bay + 1}:guide-rail:${side}`, 'horizontal', `Guía longitudinal drive-in vano ${bay + 1} ${side}`, railX, post, 0, 40, clearDepth, 20, railSection)
     }
     for (let level = 0; level < levels; level++) {
       const z = (level + 1) * heightMm / (levels + 1)
-      // Only rear beam (drive-in has no front beam for forklift access)
+      // Rear tie only; the front remains open for forklift entry.
       add(`bay:${bay + 1}:level:${level + 1}:beam:rear`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} fondo`, x, (post - beamDepth) / 2, z, width, beamDepth, beamHeight, beamSection)
-      // Pallets stored deeper in the bay
-      const slot = width / palletsPerLevel, pw = Math.min(palletWidthMm, slot * .88), pd = Math.min(palletDepthMm, depthMm * .82)
-      for (let pallet = 0; pallet < palletsPerLevel; pallet++) {
-        add(`bay:${bay + 1}:level:${level + 1}:pallet:${pallet + 1}`, 'pallet', `Palet vano ${bay + 1} nivel ${level + 1} posición ${pallet + 1}`, x + slot * pallet + (slot - pw) / 2, (depthMm - pd) / 2 + post, z + beamHeight, pw, pd, 120)
+      for (let lane = 0; lane < palletsPerLevel; lane++) {
+        const palletX = x + slot * lane + (slot - pw) / 2
+        // Two continuous support rails per lane, parallel to the channel depth.
+        for (const [side, railX] of [['left', palletX + pw * 0.12], ['right', palletX + pw * 0.78]] as const) {
+          add(`bay:${bay + 1}:level:${level + 1}:support-rail:lane:${lane + 1}:${side}`, 'horizontal',
+            `Carril soporte drive-in vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} ${side}`,
+            railX, post, z + beamHeight, 40, clearDepth, 40, railSection)
+        }
+        // Pallet placeholders are distributed along the depth, one per storage position.
+        for (let position = 0; position < depthPositions; position++) {
+          const palletY = post + depthSlot * position + (depthSlot - pd) / 2
+          add(`bay:${bay + 1}:level:${level + 1}:pallet:lane:${lane + 1}:depth:${position + 1}`, 'pallet',
+            `Palet drive-in vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
+            palletX, palletY, z + beamHeight + 40, pw, pd, 120)
+        }
       }
     }
   }
@@ -456,6 +473,7 @@ export function createDriveInRack(input: RackInput, id: string): RackSystem {
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
+    depthPositions: input.depthPositions ?? 3,
     partOverrides: [], suppressedPartKeys: [], parts: makeDriveInParts(input),
   }
 }
