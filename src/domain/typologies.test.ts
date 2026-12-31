@@ -160,5 +160,7 @@ describe('mezzanine rack', () => {
     const system = createMezzanineRack(baseInput, 'test-mezzanine')
     const regenerated = regenerateRackSystem(system)
     expect(regenerated.typology).toBe('mezzanine')
+    expect(regenerated.parts).toHaveLength(system.parts.length)
+    expect(regenerated.bounds.height).toBe(system.bounds.height)
   })
 })
