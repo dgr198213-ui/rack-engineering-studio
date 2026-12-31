@@ -132,7 +132,6 @@ function validateMezzanineValues(values: Record<string, number | boolean | strin
   const joistSpacing = values.joistSpacingMm as number
   const stairWidth = values.stairWidthMm as number
   const platformHeight = values.heightMm as number
-  const mainBeamDepth = values.mainBeamDepthMm as number
   const joistDepth = values.joistDepthMm as number
   const deckThickness = values.deckThicknessMm as number
   const joistWidth = values.joistWidthMm as number
