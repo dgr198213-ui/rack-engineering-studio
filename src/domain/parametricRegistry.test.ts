@@ -56,6 +56,19 @@ describe('parametricRegistry', () => {
     expect(issues.some(i => i.field === 'bayWidthMm')).toBe(true)
   })
 
+  it('provides pallet-live depth and editable illustrative slope defaults', () => {
+    const defaults = getDefaultValues('pallet-live')
+    expect(defaults.palletLiveDepthPositions).toBe(2)
+    expect(defaults.palletLiveSlopePercent).toBe(2)
+    expect(defaults.depthMm).toBe(2600)
+    expect(validateTypologyValues('pallet-live', defaults)).toHaveLength(0)
+  })
+
+  it('rejects pallet-live channels without enough depth for each pallet', () => {
+    const values = { ...getDefaultValues('pallet-live'), depthMm: 1800, palletLiveDepthPositions: 2 }
+    expect(validateTypologyValues('pallet-live', values).some(issue => issue.code === 'PALLET_LIVE_PALLET_DEPTH_EXCEEDS_SLOT')).toBe(true)
+  })
+
   it('validates cantilever rack parameters', () => {
     const validValues = {
       armCount: 2,
