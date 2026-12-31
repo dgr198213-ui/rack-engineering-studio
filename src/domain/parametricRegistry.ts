@@ -85,6 +85,57 @@ function validateConventionalValues(values: Record<string, number | boolean | st
   return issues
 }
 
+const mezzanineParameters: readonly ParameterDefinition[] = [
+  { key: 'bayCount', label: 'Número de vanos', unit: 'count', required: true, min: 1, max: 30, defaultValue: 3 },
+  { key: 'bayWidthMm', label: 'Luz longitudinal por vano', unit: 'mm', required: true, min: 1000, max: 8000, defaultValue: 4000 },
+  { key: 'depthMm', label: 'Profundidad de plataforma', unit: 'mm', required: true, min: 1000, max: 12000, defaultValue: 6000 },
+  { key: 'heightMm', label: 'Altura de plataforma', unit: 'mm', required: true, min: 1800, max: 10000, defaultValue: 3000 },
+  { key: 'uprightWidthMm', label: 'Dimensión gráfica de pilares', unit: 'mm', required: true, min: 80, max: 400, defaultValue: 160 },
+  { key: 'mainBeamWidthMm', label: 'Ancho gráfico de viga principal', unit: 'mm', required: true, min: 80, max: 400, defaultValue: 160 },
+  { key: 'mainBeamDepthMm', label: 'Canto gráfico de viga principal', unit: 'mm', required: true, min: 100, max: 800, defaultValue: 300 },
+  { key: 'joistWidthMm', label: 'Ancho gráfico de vigueta', unit: 'mm', required: true, min: 40, max: 200, defaultValue: 80 },
+  { key: 'joistDepthMm', label: 'Canto gráfico de vigueta', unit: 'mm', required: true, min: 80, max: 500, defaultValue: 200 },
+  { key: 'joistSpacingMm', label: 'Separación gráfica de viguetas', unit: 'mm', required: true, min: 300, max: 2000, defaultValue: 1000 },
+  { key: 'deckThicknessMm', label: 'Espesor gráfico de pavimento', unit: 'mm', required: true, min: 20, max: 150, defaultValue: 50 },
+  { key: 'railingHeightMm', label: 'Altura de barandilla', unit: 'mm', required: true, min: 900, max: 1500, defaultValue: 1100 },
+  { key: 'includeAnchors', label: 'Mostrar anclajes esquemáticos', unit: 'boolean', required: true, defaultValue: true },
+  { key: 'includeStair', label: 'Incluir escalera esquemática', unit: 'boolean', required: true, defaultValue: true },
+  { key: 'stairWidthMm', label: 'Ancho gráfico de escalera', unit: 'mm', required: true, min: 700, max: 1600, defaultValue: 1000 },
+  { key: 'stairRunMm', label: 'Desarrollo gráfico de escalera', unit: 'mm', required: true, min: 1500, max: 6000, defaultValue: 3000 },
+] as const
+
+function validateMezzanineValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+  const issues: ParametricIssue[] = []
+  for (const param of mezzanineParameters) {
+    const value = values[param.key]
+    if (param.required && (value === undefined || value === null)) {
+      issues.push({ code: 'PARAM_REQUIRED', field: param.key, message: `${param.label} es obligatorio.` })
+      continue
+    }
+    if (param.unit === 'boolean') {
+      if (typeof value !== 'boolean') issues.push({ code: 'PARAM_INVALID_BOOLEAN', field: param.key, message: `${param.label} debe ser booleano.` })
+      continue
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      issues.push({ code: 'PARAM_NOT_FINITE', field: param.key, message: `${param.label}: debe ser un número finito.` })
+      continue
+    }
+    if (param.min !== undefined && value < param.min) issues.push({ code: 'PARAM_BELOW_MIN', field: param.key, message: `${param.label}: mínimo ${param.min}.` })
+    if (param.max !== undefined && value > param.max) issues.push({ code: 'PARAM_ABOVE_MAX', field: param.key, message: `${param.label}: máximo ${param.max}.` })
+    if (param.unit === 'count' && !Number.isInteger(value)) issues.push({ code: 'PARAM_NOT_INTEGER', field: param.key, message: `${param.label}: debe ser entero.` })
+  }
+  if (issues.length) return issues
+  const width = (values.bayCount as number) * (values.bayWidthMm as number)
+  const depth = values.depthMm as number
+  const beamWidth = values.mainBeamWidthMm as number
+  const joistSpacing = values.joistSpacingMm as number
+  const stairWidth = values.stairWidthMm as number
+  if (beamWidth * 2 >= depth) issues.push({ code: 'MEZZANINE_BEAM_DEPTH_EXCEEDS_PLATFORM', field: 'mainBeamWidthMm', message: 'El ancho gráfico de las vigas principales no cabe en la profundidad de plataforma.' })
+  if (joistSpacing > width) issues.push({ code: 'MEZZANINE_JOIST_SPACING_EXCEEDS_LENGTH', field: 'joistSpacingMm', message: 'La separación de viguetas supera la longitud de la plataforma.' })
+  if (values.includeStair === true && stairWidth >= width) issues.push({ code: 'MEZZANINE_STAIR_TOO_WIDE', field: 'stairWidthMm', message: 'La escalera debe dejar espacio para el hueco de acceso.' })
+  return issues
+}
+
 const cantileverParameters: readonly ParameterDefinition[] = [
   { key: 'armCount', label: 'Número de brazos por nivel', unit: 'count', required: true, min: 1, max: 20, defaultValue: 2 },
   { key: 'armLengthMm', label: 'Longitud de brazo', unit: 'mm', required: true, min: 300, max: 3000, defaultValue: 1200 },
@@ -161,8 +212,8 @@ export const TYPOLOGY_REGISTRY: Readonly<Record<TypologyId, TypologyDefinition>>
     id: 'mezzanine',
     name: 'Entreplanta',
     description: 'Entreplanta métallique sobre estantería convencional.',
-    parameters: conventionalParameters,
-    validate: validateConventionalValues,
+    parameters: mezzanineParameters,
+    validate: validateMezzanineValues,
   },
 }
 
