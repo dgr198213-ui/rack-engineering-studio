@@ -4,6 +4,7 @@ export type SectionProfileDefinition =
   | { shape: 'c-channel'; widthMm: number; depthMm: number; thicknessMm: number; lipMm: number }
   | { shape: 'rectangular-hollow'; widthMm: number; depthMm: number; thicknessMm: number }
   | { shape: 'angle'; widthMm: number; depthMm: number; thicknessMm: number }
+  | { shape: 'i-section'; widthMm: number; depthMm: number; thicknessMm: number; webThicknessMm: number }
 
 export type SectionProfile = SectionProfileDefinition & {
   provenance: 'generic-illustrative'
@@ -18,6 +19,7 @@ export function validateSectionProfile(profile: SectionProfileDefinition): strin
   if (profile.widthMm <= 0 || profile.depthMm <= 0 || profile.thicknessMm <= 0) return ['Las dimensiones del perfil deben ser positivas.']
   if (profile.thicknessMm * 2 >= Math.min(profile.widthMm, profile.depthMm)) return ['El espesor debe ser menor que la mitad de la dimensión menor.']
   if (profile.shape === 'c-channel' && (!Number.isFinite(profile.lipMm) || profile.lipMm <= 0 || profile.lipMm >= profile.depthMm / 2)) return ['El labio debe ser positivo y menor que la mitad del fondo.']
+  if (profile.shape === 'i-section' && (!Number.isFinite(profile.webThicknessMm) || profile.webThicknessMm <= 0 || profile.webThicknessMm >= profile.widthMm)) return ['El espesor del alma debe ser positivo y menor que el ancho de ala.']
   return []
 }
 
@@ -35,6 +37,16 @@ export function createSectionContours(profile: SectionProfileDefinition): Sectio
   }
   if (profile.shape === 'angle') {
     return [[point(0,0),point(w,0),point(w,t),point(t,t),point(t,d),point(0,d),point(0,0)]]
+  }
+  if (profile.shape === 'i-section') {
+    const webHalf = profile.webThicknessMm / 2
+    const centre = w / 2
+    return [[
+      point(0,0), point(w,0), point(w,t), point(centre + webHalf,t),
+      point(centre + webHalf,d-t), point(w,d-t), point(w,d), point(0,d),
+      point(0,d-t), point(centre-webHalf,d-t), point(centre-webHalf,t),
+      point(0,t), point(0,0),
+    ]]
   }
   const lip = profile.lipMm
   return [[
