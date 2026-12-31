@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createConventionalRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from './rackSystem'
+import { createConventionalRack, createDriveInRack, getOrphanedRackOverrideKeys, regenerateRackSystem } from './rackSystem'
 
 const input = {
   x: 0, y: 0, bayCount: 3, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000,
@@ -8,6 +8,17 @@ const input = {
 }
 
 describe('rack parametric overrides', () => {
+  it('generates drive-in support rails longitudinally and pallet positions along channel depth', () => {
+    const driveIn = createDriveInRack({ ...input, depthMm: 6500, depthPositions: 5 }, 'drive-in-1')
+    const rails = driveIn.parts.filter(part => part.semanticKey?.includes(':support-rail:'))
+    const pallets = driveIn.parts.filter(part => part.semanticKey?.includes(':pallet:lane:'))
+    expect(rails).toHaveLength(input.bayCount * input.levels * input.palletsPerLevel * 2)
+    expect(pallets).toHaveLength(input.bayCount * input.levels * input.palletsPerLevel * 5)
+    expect(rails.every(part => part.depth > part.width * 10)).toBe(true)
+    expect(pallets.map(part => part.y)).toEqual([...pallets].sort((a, b) => a.y - b.y).map(part => part.y))
+    expect(driveIn.depthPositions).toBe(5)
+  })
+
   it('assigns stable semantic identities independent of generated array positions', () => {
     const rack = createConventionalRack(input, 'rack-1')
     const beam = rack.parts.find(part => part.semanticKey === 'bay:2:level:3:beam:front')
