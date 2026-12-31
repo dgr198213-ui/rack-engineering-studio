@@ -403,6 +403,27 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
     }
   }
 
+  // Illustrative vertical X-bracing between column lines on both long elevations.
+  const braceSection: NonNullable<RackPart['sectionProfile']> = {
+    shape: 'c-channel', widthMm: 60, depthMm: 40,
+    thicknessMm: 3, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null,
+  }
+  for (let bay = 0; bay < bayCount; bay++) {
+    const x0 = bay * bayWidth
+    const x1 = (bay + 1) * bayWidth
+    for (const [side, y] of [['front', depth - column / 2], ['rear', column / 2]] as const) {
+      const axes = [
+        { start: { x: x0, y, z: 0 }, end: { x: x1, y, z: beamZ } },
+        { start: { x: x0, y, z: beamZ }, end: { x: x1, y, z: 0 } },
+      ]
+      axes.forEach((axis, index) => add(
+        `mezzanine:brace:${bay + 1}:${side}:${index + 1}`, 'diagonal',
+        `Arriostramiento entreplanta ${side} vano ${bay + 1} ${index + 1}`,
+        x0, y - 20, 0, bayWidth, 40, beamZ, braceSection, axis,
+      ))
+    }
+  }
+
   // Primary girders run along the long edges; secondary joists span the depth.
   for (const [side, y] of [['front', depth - mainBeamWidth], ['rear', 0]] as const) {
     add(`mezzanine:main-beam:${side}`, 'beam', `Viga principal ${side}`,
@@ -422,7 +443,7 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
     0, 0, deckZ, length, depth, deckThickness)
 
   // Guardrail posts, top/mid rails and toe boards on the open perimeter.
-  const addRailPosts = (edge: 'front' | 'rear' | 'left' | 'right', from: number, to: number, fixed: number, alongX: boolean) => {
+  const addRailPosts = (edge: string, from: number, to: number, fixed: number, alongX: boolean) => {
     const span = to - from
     const count = Math.max(1, Math.ceil(span / 1500))
     for (let i = 0; i <= count; i++) {
@@ -466,8 +487,8 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
   addRailPosts('right', 0, depth, length, false)
   // Rear guardrail is interrupted only by the stair opening.
   if (input.includeStair && stairWidth > 0) {
-    addRailPosts('rear-left' as 'rear', 0, stairStart, 0, true)
-    addRailPosts('rear-right' as 'rear', stairStart + stairWidth, length, 0, true)
+    addRailPosts('rear-left', 0, stairStart, 0, true)
+    addRailPosts('rear-right', stairStart + stairWidth, length, 0, true)
   } else {
     addRailPosts('rear', 0, length, 0, true)
   }
@@ -604,14 +625,20 @@ export function createPalletLiveRack(input: RackInput, id: string): RackSystem {
 }
 
 export function createMezzanineRack(input: RackInput, id: string): RackSystem {
-  const post = Math.max(70, input.uprightWidthMm)
-  const totalHeight = input.heightMm + 1050 // platform + railing
+  const post = Math.max(80, input.uprightWidthMm)
+  const stairRun = input.includeStair ? (input.stairRunMm ?? 3000) : 0
   return {
     id, name: 'Entreplanta', layerId: 'equipment', type: 'rackSystem', typology: 'mezzanine',
-    bounds: { x: input.x - post / 2, y: input.y - post / 2, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post },
-    bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: totalHeight,
+    bounds: { x: input.x - post / 2, y: input.y - post / 2 - stairRun, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post + stairRun },
+    bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
-    uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
+    uprightWidthMm: input.uprightWidthMm, bracePanels: 0, includeAnchors: input.includeAnchors, includeProtectors: false,
+    platformHeightMm: input.heightMm,
+    mainBeamWidthMm: input.mainBeamWidthMm ?? 160, mainBeamDepthMm: input.mainBeamDepthMm ?? 300,
+    joistWidthMm: input.joistWidthMm ?? 80, joistDepthMm: input.joistDepthMm ?? 200,
+    joistSpacingMm: input.joistSpacingMm ?? 1000, deckThicknessMm: input.deckThicknessMm ?? 50,
+    railingHeightMm: input.railingHeightMm ?? 1100, includeStair: input.includeStair ?? true,
+    stairWidthMm: input.stairWidthMm ?? 1000, stairRunMm: input.stairRunMm ?? 3000,
     partOverrides: [], suppressedPartKeys: [], parts: makeMezzanineParts(input),
   }
 }
