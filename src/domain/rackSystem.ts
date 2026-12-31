@@ -446,7 +446,9 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
   const addRailPosts = (edge: string, from: number, to: number, fixed: number, alongX: boolean) => {
     const span = to - from
     const count = Math.max(1, Math.ceil(span / 1500))
-    for (let i = 0; i <= count; i++) {
+    const firstPost = alongX ? 0 : 1
+    const lastPost = alongX ? count : count - 1
+    for (let i = firstPost; i <= lastPost; i++) {
       const along = from + span * i / count
       const x = alongX ? along : fixed - postSize / 2
       const y = alongX ? fixed - postSize / 2 : along
