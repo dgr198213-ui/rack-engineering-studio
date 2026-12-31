@@ -156,7 +156,7 @@ describe('mezzanine rack', () => {
     const system = createMezzanineRack({ ...baseInput, bayWidthMm: 4000, depthMm: 6000, heightMm: 3000 }, 'test-mezzanine-3d')
     const assembly = buildRackAssembly3D(system)
     expect(assembly.components).toHaveLength(system.parts.length)
-    expect(assembly.bounds.min.y).toBeLessThan(0)
+    expect(assembly.bounds.min.y).toBe(0)
     expect(assembly.bounds.max.z).toBeGreaterThan(3000)
   })
 
