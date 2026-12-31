@@ -85,6 +85,28 @@ function validateConventionalValues(values: Record<string, number | boolean | st
   return issues
 }
 
+const driveInParameters: readonly ParameterDefinition[] = [
+  ...conventionalParameters.map(param => param.key === 'depthMm'
+    ? { ...param, label: 'Profundidad total del canal', max: 15000, defaultValue: 6500 }
+    : param),
+  { key: 'depthPositions', label: 'Posiciones de palet en profundidad', unit: 'count', required: true, min: 2, max: 10, defaultValue: 5, description: 'Número de posiciones longitudinales por canal. La separación útil debe admitir el fondo del palet.' },
+] as const
+
+function validateDriveInValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+  const issues = validateConventionalValues(values)
+  const positions = values.depthPositions
+  if (typeof positions !== 'number' || !Number.isInteger(positions) || positions < 2 || positions > 10) {
+    issues.push({ code: 'DRIVE_IN_DEPTH_POSITIONS_INVALID', field: 'depthPositions', message: 'Las posiciones en profundidad deben ser un entero entre 2 y 10.' })
+  }
+  if (issues.length) return issues
+  const clearDepth = (values.depthMm as number) - 2 * Math.max(70, values.uprightWidthMm as number)
+  const palletDepth = values.palletDepthMm as number
+  if (clearDepth / (positions as number) < palletDepth) {
+    issues.push({ code: 'DRIVE_IN_PALLET_DEPTH_EXCEEDS_SLOT', field: 'depthPositions', message: 'El fondo del palet no cabe en cada posición útil del canal drive-in.' })
+  }
+  return issues
+}
+
 const cantileverParameters: readonly ParameterDefinition[] = [
   { key: 'armCount', label: 'Número de brazos por nivel', unit: 'count', required: true, min: 1, max: 20, defaultValue: 2 },
   { key: 'armLengthMm', label: 'Longitud de brazo', unit: 'mm', required: true, min: 300, max: 3000, defaultValue: 1200 },
@@ -140,8 +162,8 @@ export const TYPOLOGY_REGISTRY: Readonly<Record<TypologyId, TypologyDefinition>>
     id: 'drive-in',
     name: 'Drive-in',
     description: 'Estantería drive-in de compactación. Carretillas entran dentro de la estructura.',
-    parameters: conventionalParameters,
-    validate: validateConventionalValues,
+    parameters: driveInParameters,
+    validate: validateDriveInValues,
   },
   'push-back': {
     id: 'push-back',
