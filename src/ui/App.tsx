@@ -156,12 +156,7 @@ export default function App() {
           width: entity.bayCount * entity.bayWidthMm,
           height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm,
         }]
-        const profileDepth = entity.typology === 'mezzanine'
-          ? entity.depthMm + (entity.includeStair ? (entity.stairRunMm ?? 3000) : 0)
-          : entity.typology === 'cantilever'
-            ? entity.depthMm + 2 * (entity.armLengthMm ?? 1200)
-            : entity.depthMm
-        return [{ x: entity.bounds.y, y: 0, width: profileDepth, height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm }]
+        return [{ x: entity.bounds.y, y: 0, width: entity.bounds.height, height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm }]
       }
       return target === 'plan' ? [entity.bounds] : []
     })
