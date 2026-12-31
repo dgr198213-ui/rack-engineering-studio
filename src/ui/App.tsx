@@ -150,8 +150,18 @@ export default function App() {
       if (entity.type === 'dimensionChain') return target === 'plan' ? [dimensionChainBounds(entity)] : []
       if (entity.type === 'rackSystem') {
         if (target === 'plan') return [entity.bounds]
-        if (target === 'elevation') return [{ x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }]
-        return [{ x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }]
+        if (target === 'elevation') return [{
+          x: entity.bounds.x,
+          y: 0,
+          width: entity.bayCount * entity.bayWidthMm,
+          height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm,
+        }]
+        const profileDepth = entity.typology === 'mezzanine'
+          ? entity.depthMm + (entity.includeStair ? (entity.stairRunMm ?? 3000) : 0)
+          : entity.typology === 'cantilever'
+            ? entity.depthMm + 2 * (entity.armLengthMm ?? 1200)
+            : entity.depthMm
+        return [{ x: entity.bounds.y, y: 0, width: profileDepth, height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm }]
       }
       return target === 'plan' ? [entity.bounds] : []
     })
