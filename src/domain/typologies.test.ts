@@ -59,7 +59,7 @@ describe('push-back rack', () => {
 
   it('generates push-back rails and carts', () => {
     const system = createPushBackRack(baseInput, 'test-pushback')
-    const rails = system.parts.filter(p => p.name.includes('Carril push-back'))
+    const rails = system.parts.filter(p => p.name.includes('Carril inclinado push-back'))
     const carts = system.parts.filter(p => p.name.includes('Carro push-back'))
     const pallets = system.parts.filter(p => p.name.includes('Palet push-back'))
     const slopedRails = rails.filter(p => p.axis && p.axis.start.z !== p.axis.end.z)
