@@ -253,7 +253,7 @@ function makePushBackParts(input: RackInput): RackPart[] {
     }
   }
 
-  // Each storage lane has two inclined rails. Their axes rise towards the loading face.
+  // Each storage lane has two inclined rails. Gravity flow descends towards the loading face.
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
     const slot = width / palletsPerLevel
@@ -283,12 +283,13 @@ function makePushBackParts(input: RackInput): RackPart[] {
         for (let position = 0; position < depthPositions; position++) {
           const y = post + depthSlot * position + (depthSlot - Math.min(palletDepthMm, depthSlot * 0.9)) / 2
           const cartDepth = Math.min(palletDepthMm, depthSlot * 0.75)
+          const cartZ = railRearZ - railRise * ((y - post) / Math.max(1, clearDepth))
           const cartKey = `bay:${bay + 1}:level:${level + 1}:cart:lane:${lane + 1}:depth:${position + 1}`
           add(cartKey, 'horizontal', `Carro push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
-            palletX + palletWidth * 0.1, y, railRearZ - railRise * ((y - post) / Math.max(1, clearDepth)), palletWidth * 0.8, cartDepth, 70)
+            palletX + palletWidth * 0.1, y, cartZ, palletWidth * 0.8, cartDepth, 70)
           const palletKey = `bay:${bay + 1}:level:${level + 1}:pallet:lane:${lane + 1}:depth:${position + 1}`
           add(palletKey, 'pallet', `Palet push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
-            palletX, y + 10, railLowZ + railRise * (1 - (y - post) / Math.max(1, clearDepth)) + 70,
+            palletX, y + 10, cartZ + 70,
             palletWidth, Math.min(palletDepthMm, depthSlot * 0.9), 120)
         }
       }
