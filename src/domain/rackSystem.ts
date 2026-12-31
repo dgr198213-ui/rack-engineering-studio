@@ -204,7 +204,7 @@ function makeDriveInParts(input: RackInput): RackPart[] {
   }
 
   // Drive-in: longitudinal pallet support rails run into the channel, not across its width.
-  const depthPositions = input.depthPositions ?? 3
+  const depthPositions = input.depthPositions ?? 1
   const clearDepth = depthMm - 2 * post
   const depthSlot = clearDepth / depthPositions
   for (let bay = 0; bay < bayCount; bay++) {
@@ -473,7 +473,7 @@ export function createDriveInRack(input: RackInput, id: string): RackSystem {
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
-    depthPositions: input.depthPositions ?? 3,
+    depthPositions: input.depthPositions ?? 1,
     partOverrides: [], suppressedPartKeys: [], parts: makeDriveInParts(input),
   }
 }
