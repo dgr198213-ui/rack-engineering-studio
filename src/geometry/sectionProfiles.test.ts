@@ -23,6 +23,19 @@ describe('generic parametric section profiles', () => {
     expect(contour[0]).toEqual(contour[contour.length - 1])
   })
 
+  it('creates a closed I-section contour with a centred web', () => {
+    const [contour] = createSectionContours({ shape: 'i-section', widthMm: 160, depthMm: 240, thicknessMm: 12, webThicknessMm: 8 })
+    expect(contour).toHaveLength(13)
+    expect(contour[0]).toEqual(contour.at(-1))
+    expect(contour.some(point => point.x === 76 && point.y === 120)).toBe(true)
+    expect(Math.min(...contour.map(point => point.x))).toBe(0)
+    expect(Math.max(...contour.map(point => point.x))).toBe(160)
+  })
+
+  it('rejects an invalid I-section web thickness', () => {
+    expect(validateSectionProfile({ shape: 'i-section', widthMm: 160, depthMm: 240, thicknessMm: 12, webThicknessMm: 160 })).not.toHaveLength(0)
+  })
+
   it('rejects invalid dimensions and lips', () => {
     expect(validateSectionProfile({ shape: 'angle', widthMm: 0, depthMm: 60, thicknessMm: 5 })).not.toHaveLength(0)
     expect(validateSectionProfile({ shape: 'c-channel', widthMm: 90, depthMm: 70, thicknessMm: 2, lipMm: 40 })).not.toHaveLength(0)
