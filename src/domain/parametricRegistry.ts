@@ -42,9 +42,9 @@ const conventionalParameters: readonly ParameterDefinition[] = [
   { key: 'includeProtectors', label: 'Mostrar protectores', unit: 'boolean', required: true, defaultValue: true },
 ] as const
 
-function validateConventionalValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+function validateConventionalValues(values: Record<string, number | boolean | string>, parameters: readonly ParameterDefinition[] = conventionalParameters): ParametricIssue[] {
   const issues: ParametricIssue[] = []
-  for (const param of conventionalParameters) {
+  for (const param of parameters) {
     const value = values[param.key]
     if (param.required && (value === undefined || value === null)) {
       issues.push({ code: 'PARAM_REQUIRED', field: param.key, message: `${param.label} es obligatorio.` })
@@ -89,14 +89,14 @@ const driveInParameters: readonly ParameterDefinition[] = [
   ...conventionalParameters.map(param => param.key === 'depthMm'
     ? { ...param, label: 'Profundidad total del canal', max: 15000, defaultValue: 6500 }
     : param),
-  { key: 'depthPositions', label: 'Posiciones de palet en profundidad', unit: 'count', required: true, min: 2, max: 10, defaultValue: 5, description: 'Número de posiciones longitudinales por canal. La separación útil debe admitir el fondo del palet.' },
+  { key: 'depthPositions', label: 'Posiciones de palet en profundidad', unit: 'count', required: true, min: 1, max: 10, defaultValue: 5, description: 'Número de posiciones longitudinales por canal. La separación útil debe admitir el fondo del palet.' },
 ] as const
 
 function validateDriveInValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
-  const issues = validateConventionalValues(values)
+  const issues = validateConventionalValues(values, driveInParameters)
   const positions = values.depthPositions
-  if (typeof positions !== 'number' || !Number.isInteger(positions) || positions < 2 || positions > 10) {
-    issues.push({ code: 'DRIVE_IN_DEPTH_POSITIONS_INVALID', field: 'depthPositions', message: 'Las posiciones en profundidad deben ser un entero entre 2 y 10.' })
+  if (typeof positions !== 'number' || !Number.isInteger(positions) || positions < 1 || positions > 10) {
+    issues.push({ code: 'DRIVE_IN_DEPTH_POSITIONS_INVALID', field: 'depthPositions', message: 'Las posiciones en profundidad deben ser un entero entre 1 y 10.' })
   }
   if (issues.length) return issues
   const clearDepth = (values.depthMm as number) - 2 * Math.max(70, values.uprightWidthMm as number)
