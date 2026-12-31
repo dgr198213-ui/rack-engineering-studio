@@ -4,7 +4,7 @@ export type ParametricIssue = {
   message: string
 }
 
-export type ParameterUnit = 'mm' | 'count' | 'boolean' | 'text'
+export type ParameterUnit = 'mm' | 'count' | 'boolean' | 'text' | 'percent'
 
 export type ParameterDefinition = {
   key: string
@@ -42,9 +42,9 @@ const conventionalParameters: readonly ParameterDefinition[] = [
   { key: 'includeProtectors', label: 'Mostrar protectores', unit: 'boolean', required: true, defaultValue: true },
 ] as const
 
-function validateConventionalValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+function validateConventionalValues(values: Record<string, number | boolean | string>, parameters: readonly ParameterDefinition[] = conventionalParameters): ParametricIssue[] {
   const issues: ParametricIssue[] = []
-  for (const param of conventionalParameters) {
+  for (const param of parameters) {
     const value = values[param.key]
     if (param.required && (value === undefined || value === null)) {
       issues.push({ code: 'PARAM_REQUIRED', field: param.key, message: `${param.label} es obligatorio.` })
@@ -81,6 +81,28 @@ function validateConventionalValues(values: Record<string, number | boolean | st
   }
   if (height / (levels + 1) < 150) {
     issues.push({ code: 'LEVEL_PITCH_TOO_SMALL', field: 'levels', message: 'La separación vertical es inferior a 150 mm.' })
+  }
+  return issues
+}
+
+const palletLiveParameters: readonly ParameterDefinition[] = [
+  ...conventionalParameters.map(param => param.key === 'depthMm'
+    ? { ...param, label: 'Profundidad del canal dinámico', max: 10000, defaultValue: 2600 }
+    : param),
+  { key: 'palletLiveDepthPositions', label: 'Posiciones de palet en profundidad', unit: 'count', required: true, min: 1, max: 8, defaultValue: 2, description: 'Posiciones representadas por canal; cada posición debe admitir el fondo del palet.' },
+  { key: 'palletLiveSlopePercent', label: 'Pendiente gráfica del canal (%)', unit: 'percent', required: true, min: 0.5, max: 5, defaultValue: 2, description: 'Parámetro visual editable. No es un valor normativo ni sustituye la especificación del fabricante o la validación del sistema de rodillos.' },
+] as const
+
+function validatePalletLiveValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+  const issues = validateConventionalValues(values, palletLiveParameters)
+  const positions = values.palletLiveDepthPositions
+  if (typeof positions !== 'number' || !Number.isInteger(positions) || positions < 1 || positions > 8) {
+    issues.push({ code: 'PALLET_LIVE_DEPTH_POSITIONS_INVALID', field: 'palletLiveDepthPositions', message: 'Las posiciones de pallet live deben ser un entero entre 1 y 8.' })
+  }
+  if (issues.length) return issues
+  const clearDepth = (values.depthMm as number) - 2 * Math.max(70, values.uprightWidthMm as number)
+  if (clearDepth / (positions as number) < (values.palletDepthMm as number)) {
+    issues.push({ code: 'PALLET_LIVE_PALLET_DEPTH_EXCEEDS_SLOT', field: 'palletLiveDepthPositions', message: 'El fondo del palet no cabe en cada posición útil del canal dinámico.' })
   }
   return issues
 }
@@ -154,8 +176,8 @@ export const TYPOLOGY_REGISTRY: Readonly<Record<TypologyId, TypologyDefinition>>
     id: 'pallet-live',
     name: 'Pallet live',
     description: 'Estantería de flujo dinámico con rodillos o carriles.',
-    parameters: conventionalParameters,
-    validate: validateConventionalValues,
+    parameters: palletLiveParameters,
+    validate: validatePalletLiveValues,
   },
   mezzanine: {
     id: 'mezzanine',

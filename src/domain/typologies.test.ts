@@ -84,19 +84,29 @@ describe('pallet-live rack', () => {
   it('generates roller channels', () => {
     const system = createPalletLiveRack(baseInput, 'test-palletlive')
     const channels = system.parts.filter(p => p.name.includes('Canal de rodillos'))
-    const pallets = system.parts.filter(p => p.kind === 'pallet')
+    const pallets = system.parts.filter(p => p.name.includes('Palet dinámico'))
+    const inclinedChannels = channels.filter(p => p.axis && p.axis.start.z > p.axis.end.z)
     
-    expect(channels.length).toBeGreaterThan(0)
-    expect(pallets.length).toBeGreaterThan(0)
+    expect(channels.length).toBe(baseInput.bayCount * baseInput.levels * baseInput.palletsPerLevel)
+    expect(inclinedChannels).toHaveLength(channels.length)
+    expect(pallets.length).toBe(channels.length)
   })
 
-  it('has inclined beams (front higher than rear)', () => {
+  it('supports multiple pallet positions and a configurable gravity slope', () => {
+    const system = createPalletLiveRack({ ...baseInput, depthMm: 2600, palletLiveDepthPositions: 2, palletLiveSlopePercent: 3 }, 'test-palletlive-depth')
+    const pallets = system.parts.filter(p => p.name.includes('Palet dinámico'))
+    expect(pallets).toHaveLength(baseInput.bayCount * baseInput.levels * baseInput.palletsPerLevel * 2)
+    expect(system.palletLiveSlopePercent).toBe(3)
+    expect(system.palletLiveDepthPositions).toBe(2)
+  })
+
+  it('has inclined beams (front lower than rear)', () => {
     const system = createPalletLiveRack(baseInput, 'test-palletlive')
     const frontBeams = system.parts.filter(p => p.kind === 'beam' && p.name.includes('frente'))
     const rearBeams = system.parts.filter(p => p.kind === 'beam' && p.name.includes('fondo'))
     
     if (frontBeams.length > 0 && rearBeams.length > 0) {
-      expect(frontBeams[0].z).toBeGreaterThan(rearBeams[0].z)
+      expect(frontBeams[0].z).toBeLessThan(rearBeams[0].z)
     }
   })
 

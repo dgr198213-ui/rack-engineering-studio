@@ -284,11 +284,15 @@ function makePalletLiveParts(input: RackInput): RackPart[] {
   const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm)
   const beamDepth = 100, beamHeight = 120, base = 160
+  const depthPositions = input.palletLiveDepthPositions ?? 1
+  const clearDepth = depthMm - 2 * post
+  const depthSlot = clearDepth / depthPositions
+  const slopePercent = input.palletLiveSlopePercent ?? 2
+  const slopeDrop = clearDepth * slopePercent / 100
   const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }
   const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
   const rollerSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: 40, depthMm: 40, thicknessMm: 1.5, provenance: 'generic-illustrative', manufacturer: null }
 
-  // Standard uprights and frames
   for (let frame = 0; frame <= bayCount; frame++) {
     const x = frame * bayWidthMm
     for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
@@ -302,26 +306,34 @@ function makePalletLiveParts(input: RackInput): RackPart[] {
     }
   }
 
-  // Pallet live: inclined roller channels for gravity flow
-  const slopeDrop = depthMm * 0.05 // 5% slope
+  // Gravity flow descends from the rear loading side towards the front discharge side.
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
+    const slot = width / palletsPerLevel
+    const palletWidth = Math.min(palletWidthMm, slot * 0.88)
     for (let level = 0; level < levels; level++) {
-      const zFront = (level + 1) * heightMm / (levels + 1) + slopeDrop
-      const zRear = (level + 1) * heightMm / (levels + 1)
-      // Front and rear beams at different heights (inclined)
-      add(`bay:${bay + 1}:level:${level + 1}:beam:front`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} frente`, x, depthMm - post + (post - beamDepth) / 2, zFront, width, beamDepth, beamHeight, beamSection)
-      add(`bay:${bay + 1}:level:${level + 1}:beam:rear`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} fondo`, x, (post - beamDepth) / 2, zRear, width, beamDepth, beamHeight, beamSection)
-      // Roller channels
-      const slot = width / palletsPerLevel
-      for (let pallet = 0; pallet < palletsPerLevel; pallet++) {
-        const channelX = x + slot * pallet + slot / 2 - 50
-        const channelLength = depthMm - post * 2
-        add(`bay:${bay + 1}:level:${level + 1}:roller-channel:${pallet + 1}`, 'horizontal', `Canal de rodillos vano ${bay + 1} nivel ${level + 1} posición ${pallet + 1}`,
-          channelX, post, zRear + beamHeight, 100, channelLength, 40, rollerSection)
-        // Pallet on the channel
-        add(`bay:${bay + 1}:level:${level + 1}:pallet:${pallet + 1}`, 'pallet', `Palet vano ${bay + 1} nivel ${level + 1} posición ${pallet + 1}`,
-          channelX - 50, post + channelLength / 2 - palletDepthMm / 2, zRear + beamHeight + 40, palletWidthMm, palletDepthMm, 120)
+      const baseLevelZ = (level + 1) * heightMm / (levels + 1)
+      const rearZ = baseLevelZ + slopeDrop
+      const frontZ = baseLevelZ
+      add(`bay:${bay + 1}:level:${level + 1}:beam:front`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} frente`, x, depthMm - post + (post - beamDepth) / 2, frontZ, width, beamDepth, beamHeight, beamSection)
+      add(`bay:${bay + 1}:level:${level + 1}:beam:rear`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} fondo`, x, (post - beamDepth) / 2, rearZ, width, beamDepth, beamHeight, beamSection)
+      for (let lane = 0; lane < palletsPerLevel; lane++) {
+        const channelX = x + slot * lane + slot / 2 - 50
+        const channelKey = `bay:${bay + 1}:level:${level + 1}:roller-channel:${lane + 1}`
+        add(channelKey, 'horizontal', `Canal de rodillos vano ${bay + 1} nivel ${level + 1} posición ${lane + 1}`,
+          channelX, post, frontZ + beamHeight, 100, clearDepth, 40, rollerSection)
+        parts[parts.length - 1].axis = {
+          start: { x: channelX + 50, y: post, z: rearZ + beamHeight },
+          end: { x: channelX + 50, y: depthMm - post, z: frontZ + beamHeight },
+        }
+        for (let position = 0; position < depthPositions; position++) {
+          const palletDepth = Math.min(palletDepthMm, depthSlot * 0.9)
+          const palletY = post + depthSlot * position + (depthSlot - palletDepth) / 2
+          const palletZ = rearZ + beamHeight - slopeDrop * ((palletY - post) / Math.max(1, clearDepth)) + 40
+          add(`bay:${bay + 1}:level:${level + 1}:pallet:lane:${lane + 1}:depth:${position + 1}`, 'pallet',
+            `Palet dinámico vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
+            x + slot * lane + (slot - palletWidth) / 2, palletY, palletZ, palletWidth, palletDepth, 120)
+        }
       }
     }
   }
@@ -480,6 +492,7 @@ export function createPalletLiveRack(input: RackInput, id: string): RackSystem {
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
+    palletLiveSlopePercent: input.palletLiveSlopePercent ?? 2, palletLiveDepthPositions: input.palletLiveDepthPositions ?? 1,
     partOverrides: [], suppressedPartKeys: [], parts: makePalletLiveParts(input),
   }
 }
