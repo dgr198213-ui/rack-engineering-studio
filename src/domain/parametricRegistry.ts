@@ -136,7 +136,6 @@ function validateMezzanineValues(values: Record<string, number | boolean | strin
   const joistDepth = values.joistDepthMm as number
   const deckThickness = values.deckThicknessMm as number
   const joistWidth = values.joistWidthMm as number
-  if (platformHeight <= mainBeamDepth + deckThickness) issues.push({ code: 'MEZZANINE_FRAME_TOO_TALL', field: 'mainBeamDepthMm', message: 'El canto de la viga y el espesor de pavimento no caben bajo la cota de plataforma.' })
   if (joistDepth >= platformHeight - deckThickness) issues.push({ code: 'MEZZANINE_JOIST_TOO_DEEP', field: 'joistDepthMm', message: 'El canto de vigueta supera la altura disponible bajo el pavimento.' })
   if (joistWidth >= bayWidth) issues.push({ code: 'MEZZANINE_JOIST_TOO_WIDE', field: 'joistWidthMm', message: 'El ancho gráfico de vigueta debe ser menor que la luz del vano.' })
   if (beamWidth * 2 >= depth) issues.push({ code: 'MEZZANINE_BEAM_DEPTH_EXCEEDS_PLATFORM', field: 'mainBeamWidthMm', message: 'El ancho gráfico de las vigas principales no cabe en la profundidad de plataforma.' })
