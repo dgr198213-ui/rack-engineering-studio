@@ -42,9 +42,9 @@ const conventionalParameters: readonly ParameterDefinition[] = [
   { key: 'includeProtectors', label: 'Mostrar protectores', unit: 'boolean', required: true, defaultValue: true },
 ] as const
 
-function validateConventionalValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+function validateConventionalValues(values: Record<string, number | boolean | string>, parameters: readonly ParameterDefinition[] = conventionalParameters): ParametricIssue[] {
   const issues: ParametricIssue[] = []
-  for (const param of conventionalParameters) {
+  for (const param of parameters) {
     const value = values[param.key]
     if (param.required && (value === undefined || value === null)) {
       issues.push({ code: 'PARAM_REQUIRED', field: param.key, message: `${param.label} es obligatorio.` })
@@ -81,6 +81,27 @@ function validateConventionalValues(values: Record<string, number | boolean | st
   }
   if (height / (levels + 1) < 150) {
     issues.push({ code: 'LEVEL_PITCH_TOO_SMALL', field: 'levels', message: 'La separación vertical es inferior a 150 mm.' })
+  }
+  return issues
+}
+
+const pushBackParameters: readonly ParameterDefinition[] = [
+  ...conventionalParameters.map(param => param.key === 'depthMm'
+    ? { ...param, label: 'Profundidad del canal push-back', max: 8000, defaultValue: 2600 }
+    : param),
+  { key: 'pushBackDepthPositions', label: 'Posiciones de palet en profundidad', unit: 'count', required: true, min: 1, max: 5, defaultValue: 2, description: 'Número de carros y posiciones por canal. La profundidad útil debe admitir el fondo de cada palet.' },
+] as const
+
+function validatePushBackValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+  const issues = validateConventionalValues(values, pushBackParameters)
+  const positions = values.pushBackDepthPositions
+  if (typeof positions !== 'number' || !Number.isInteger(positions) || positions < 1 || positions > 5) {
+    issues.push({ code: 'PUSH_BACK_DEPTH_POSITIONS_INVALID', field: 'pushBackDepthPositions', message: 'Las posiciones push-back deben ser un entero entre 1 y 5.' })
+  }
+  if (issues.length) return issues
+  const clearDepth = (values.depthMm as number) - 2 * Math.max(70, values.uprightWidthMm as number)
+  if (clearDepth / (positions as number) < (values.palletDepthMm as number)) {
+    issues.push({ code: 'PUSH_BACK_PALLET_DEPTH_EXCEEDS_SLOT', field: 'pushBackDepthPositions', message: 'El fondo del palet no cabe en cada posición útil del canal push-back.' })
   }
   return issues
 }
@@ -147,8 +168,8 @@ export const TYPOLOGY_REGISTRY: Readonly<Record<TypologyId, TypologyDefinition>>
     id: 'push-back',
     name: 'Push-back',
     description: 'Estantería push-back con carriles inclinados y carros deslizantes.',
-    parameters: conventionalParameters,
-    validate: validateConventionalValues,
+    parameters: pushBackParameters,
+    validate: validatePushBackValues,
   },
   'pallet-live': {
     id: 'pallet-live',

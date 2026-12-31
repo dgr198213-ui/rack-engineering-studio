@@ -54,6 +54,8 @@ export type RackSystem = Base & {
   bracePanels: number
   includeAnchors: boolean
   includeProtectors: boolean
+  // Push-back channel depth positions (optional, used when typology === 'push-back')
+  pushBackDepthPositions?: number
   // Cantilever-specific parameters (optional, used when typology === 'cantilever')
   armCount?: number
   armLengthMm?: number

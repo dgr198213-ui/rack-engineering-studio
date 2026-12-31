@@ -56,6 +56,18 @@ describe('parametricRegistry', () => {
     expect(issues.some(i => i.field === 'bayWidthMm')).toBe(true)
   })
 
+  it('provides dedicated push-back depth positions and valid channel defaults', () => {
+    const defaults = getDefaultValues('push-back')
+    expect(defaults.pushBackDepthPositions).toBe(2)
+    expect(defaults.depthMm).toBe(2600)
+    expect(validateTypologyValues('push-back', defaults)).toHaveLength(0)
+  })
+
+  it('rejects push-back channels that cannot fit a pallet in each depth position', () => {
+    const values = { ...getDefaultValues('push-back'), depthMm: 1800, pushBackDepthPositions: 2 }
+    expect(validateTypologyValues('push-back', values).some(issue => issue.code === 'PUSH_BACK_PALLET_DEPTH_EXCEEDS_SLOT')).toBe(true)
+  })
+
   it('validates cantilever rack parameters', () => {
     const validValues = {
       armCount: 2,

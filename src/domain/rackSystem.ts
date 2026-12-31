@@ -229,14 +229,17 @@ function makePushBackParts(input: RackInput): RackPart[] {
   const add = (semanticKey: string, kind: RackPart['kind'], name: string, x: number, y: number, z: number, width: number, depth: number, height: number, sectionProfile?: RackPart['sectionProfile']) => {
     parts.push({ id: `part:${semanticKey}`, semanticKey, kind, name, x, y, z, width, depth, height, ...(sectionProfile ? { sectionProfile } : {}) })
   }
-  const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletDepthMm } = input
+  const { bayCount, bayWidthMm, depthMm, heightMm, levels, uprightWidthMm, palletsPerLevel, palletWidthMm, palletDepthMm } = input
   const post = Math.max(70, uprightWidthMm)
   const beamDepth = 100, beamHeight = 120, base = 160
+  const depthPositions = input.pushBackDepthPositions ?? 1
+  const clearDepth = depthMm - 2 * post
+  const depthSlot = clearDepth / depthPositions
   const uprightSection: NonNullable<RackPart['sectionProfile']> = { shape: 'c-channel', widthMm: post, depthMm: Math.max(50, post * 0.78), thicknessMm: 2.5, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null }
   const beamSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: beamHeight, depthMm: beamDepth * 0.5, thicknessMm: 2.5, provenance: 'generic-illustrative', manufacturer: null }
   const railSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: 50, depthMm: 30, thicknessMm: 2, provenance: 'generic-illustrative', manufacturer: null }
 
-  // Standard uprights and frames
+  // Structural frames and base plates.
   for (let frame = 0; frame <= bayCount; frame++) {
     const x = frame * bayWidthMm
     for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
@@ -250,26 +253,45 @@ function makePushBackParts(input: RackInput): RackPart[] {
     }
   }
 
-  // Push-back: inclined rails with carts
+  // Each storage lane has two inclined rails. Gravity flow descends towards the loading face.
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
+    const slot = width / palletsPerLevel
+    const palletWidth = Math.min(palletWidthMm, slot * 0.88)
     for (let level = 0; level < levels; level++) {
-      const z = (level + 1) * heightMm / (levels + 1)
-      // Front and rear beams
+      const beamZ = (level + 1) * heightMm / (levels + 1)
       for (const side of ['front', 'rear'] as const) {
-        add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? depthMm - post + (post - beamDepth) / 2 : (post - beamDepth) / 2, z, width, beamDepth, beamHeight, beamSection)
+        add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? depthMm - post + (post - beamDepth) / 2 : (post - beamDepth) / 2, beamZ, width, beamDepth, beamHeight, beamSection)
       }
-      // Inclined push-back rails (one per pallet position)
-      const slot = width / palletsPerLevel
-      for (let pallet = 0; pallet < palletsPerLevel; pallet++) {
-        const railX = x + slot * pallet + slot / 2 - 30
-        const railLength = depthMm - post * 2
-        const railZ = z + beamHeight + 50
-        add(`bay:${bay + 1}:level:${level + 1}:pushback-rail:${pallet + 1}`, 'horizontal', `Carril push-back vano ${bay + 1} nivel ${level + 1} posición ${pallet + 1}`,
-          railX, post, railZ, 60, railLength, 30, railSection)
-        // Cart on the rail
-        add(`bay:${bay + 1}:level:${level + 1}:cart:${pallet + 1}`, 'pallet', `Carro push-back vano ${bay + 1} nivel ${level + 1} posición ${pallet + 1}`,
-          railX - 10, post + railLength / 2 - palletDepthMm / 2, railZ + 30, 80, palletDepthMm, 100)
+      const railRise = Math.min(120, Math.max(30, clearDepth * 0.04))
+      // Gravity flow is towards the loading face: the rear is higher than the front.
+      const railFrontZ = beamZ + beamHeight + 20
+      const railRearZ = railFrontZ + railRise
+      for (let lane = 0; lane < palletsPerLevel; lane++) {
+        const palletX = x + slot * lane + (slot - palletWidth) / 2
+        const railOffsets = [palletX + palletWidth * 0.12, palletX + palletWidth * 0.78]
+        for (const [railIndex, railX] of railOffsets.entries()) {
+          const key = `bay:${bay + 1}:level:${level + 1}:pushback-rail:lane:${lane + 1}:${railIndex + 1}`
+          add(key, 'horizontal', `Carril inclinado push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} carril ${railIndex + 1}`,
+            railX, post, railFrontZ, 40, clearDepth, railRise, railSection)
+          parts[parts.length - 1].axis = {
+            start: { x: railX + 20, y: post, z: railRearZ },
+            end: { x: railX + 20, y: depthMm - post, z: railFrontZ },
+          }
+        }
+        // Each depth position gets a schematic cart and a pallet load above it.
+        for (let position = 0; position < depthPositions; position++) {
+          const y = post + depthSlot * position + (depthSlot - Math.min(palletDepthMm, depthSlot * 0.9)) / 2
+          const cartDepth = Math.min(palletDepthMm, depthSlot * 0.75)
+          const cartZ = railRearZ - railRise * ((y - post) / Math.max(1, clearDepth))
+          const cartKey = `bay:${bay + 1}:level:${level + 1}:cart:lane:${lane + 1}:depth:${position + 1}`
+          add(cartKey, 'horizontal', `Carro push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
+            palletX + palletWidth * 0.1, y, cartZ, palletWidth * 0.8, cartDepth, 70)
+          const palletKey = `bay:${bay + 1}:level:${level + 1}:pallet:lane:${lane + 1}:depth:${position + 1}`
+          add(palletKey, 'pallet', `Palet push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
+            palletX, y + 10, cartZ + 70,
+            palletWidth, Math.min(palletDepthMm, depthSlot * 0.9), 120)
+        }
       }
     }
   }
@@ -468,6 +490,7 @@ export function createPushBackRack(input: RackInput, id: string): RackSystem {
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
+    pushBackDepthPositions: input.pushBackDepthPositions ?? 1,
     partOverrides: [], suppressedPartKeys: [], parts: makePushBackParts(input),
   }
 }
