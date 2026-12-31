@@ -532,7 +532,7 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     const totalDepth = system.depthMm + (doubleSided ? armLengthMm * 2 : armLengthMm)
     return {
       ...system,
-      bounds: { ...system.bounds, y: system.doubleSided === false ? system.bounds.y : system.bounds.y - armLengthMm, width: totalWidth, height: totalDepth },
+      bounds: { ...system.bounds, width: totalWidth, height: totalDepth },
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,
