@@ -61,10 +61,22 @@ describe('push-back rack', () => {
     const system = createPushBackRack(baseInput, 'test-pushback')
     const rails = system.parts.filter(p => p.name.includes('Carril push-back'))
     const carts = system.parts.filter(p => p.name.includes('Carro push-back'))
+    const pallets = system.parts.filter(p => p.name.includes('Palet push-back'))
+    const slopedRails = rails.filter(p => p.axis && p.axis.start.z !== p.axis.end.z)
     
-    expect(rails.length).toBeGreaterThan(0)
-    expect(carts.length).toBeGreaterThan(0)
-    expect(rails.length).toBe(carts.length)
+    expect(rails).toHaveLength(baseInput.bayCount * baseInput.levels * baseInput.palletsPerLevel * 2)
+    expect(slopedRails).toHaveLength(rails.length)
+    expect(carts).toHaveLength(baseInput.bayCount * baseInput.levels * baseInput.palletsPerLevel)
+    expect(pallets).toHaveLength(carts.length)
+  })
+
+  it('generates multiple cart and pallet positions when channel depth is configured', () => {
+    const system = createPushBackRack({ ...baseInput, depthMm: 2600, pushBackDepthPositions: 2 }, 'test-pushback-depth')
+    const carts = system.parts.filter(p => p.name.includes('Carro push-back'))
+    const pallets = system.parts.filter(p => p.name.includes('Palet push-back'))
+    expect(carts).toHaveLength(baseInput.bayCount * baseInput.levels * baseInput.palletsPerLevel * 2)
+    expect(pallets).toHaveLength(carts.length)
+    expect(system.pushBackDepthPositions).toBe(2)
   })
 
   it('regenerates correctly', () => {
