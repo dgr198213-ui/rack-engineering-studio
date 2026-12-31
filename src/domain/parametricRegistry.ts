@@ -125,7 +125,8 @@ function validateMezzanineValues(values: Record<string, number | boolean | strin
     if (param.unit === 'count' && !Number.isInteger(value)) issues.push({ code: 'PARAM_NOT_INTEGER', field: param.key, message: `${param.label}: debe ser entero.` })
   }
   if (issues.length) return issues
-  const width = (values.bayCount as number) * (values.bayWidthMm as number)
+  const bayWidth = values.bayWidthMm as number
+  const width = (values.bayCount as number) * bayWidth
   const depth = values.depthMm as number
   const beamWidth = values.mainBeamWidthMm as number
   const joistSpacing = values.joistSpacingMm as number
@@ -137,7 +138,7 @@ function validateMezzanineValues(values: Record<string, number | boolean | strin
   const joistWidth = values.joistWidthMm as number
   if (platformHeight <= mainBeamDepth + deckThickness) issues.push({ code: 'MEZZANINE_FRAME_TOO_TALL', field: 'mainBeamDepthMm', message: 'El canto de la viga y el espesor de pavimento no caben bajo la cota de plataforma.' })
   if (joistDepth >= platformHeight - deckThickness) issues.push({ code: 'MEZZANINE_JOIST_TOO_DEEP', field: 'joistDepthMm', message: 'El canto de vigueta supera la altura disponible bajo el pavimento.' })
-  if (joistWidth >= values.bayWidthMm as number) issues.push({ code: 'MEZZANINE_JOIST_TOO_WIDE', field: 'joistWidthMm', message: 'El ancho gráfico de vigueta debe ser menor que la luz del vano.' })
+  if (joistWidth >= bayWidth) issues.push({ code: 'MEZZANINE_JOIST_TOO_WIDE', field: 'joistWidthMm', message: 'El ancho gráfico de vigueta debe ser menor que la luz del vano.' })
   if (beamWidth * 2 >= depth) issues.push({ code: 'MEZZANINE_BEAM_DEPTH_EXCEEDS_PLATFORM', field: 'mainBeamWidthMm', message: 'El ancho gráfico de las vigas principales no cabe en la profundidad de plataforma.' })
   if (joistSpacing > width) issues.push({ code: 'MEZZANINE_JOIST_SPACING_EXCEEDS_LENGTH', field: 'joistSpacingMm', message: 'La separación de viguetas supera la longitud de la plataforma.' })
   if (values.includeStair === true && stairWidth >= width) issues.push({ code: 'MEZZANINE_STAIR_TOO_WIDE', field: 'stairWidthMm', message: 'La escalera debe dejar espacio para el hueco de acceso.' })
