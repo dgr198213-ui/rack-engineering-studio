@@ -221,25 +221,6 @@ function distanceToSegment(p:Point,a:Point,b:Point) {
  const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0
  return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))
 }
-function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,profileFrameIndex:number):{system:RackSystem;partId:string}|undefined {
- for(const entity of [...entities].reverse()) {
-  if(entity.type!=='rackSystem') continue
-  for(const part of [...entity.parts].reverse()) {
-   let x=0,y=0,w=0,h=0
-   if(view==='plan'){if(part.kind==='diagonal'&&part.name.startsWith('Diagonal horizontal planta')&&part.axis){const start={x:entity.bounds.x+part.axis.start.x,y:entity.bounds.y+part.axis.start.y};const end={x:entity.bounds.x+part.axis.end.x,y:entity.bounds.y+part.axis.end.y};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id};continue}if(part.kind==='diagonal'||part.kind==='horizontal')continue;x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth}
-   else if(view==='elevation'){
-    if(!['upright','beam','pallet','protector','connector','connectorHook','lockingPin'].includes(part.kind)) continue
-    x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
-   } else {
-    if(!belongsToProfileFrame(part,profileFrameIndex)||!['upright','basePlate','anchor','diagonal','horizontal','protector','connector','connectorHook','lockingPin'].includes(part.kind)) continue
-    x=entity.bounds.y+part.y;y=part.z;w=part.depth;h=part.height
-    if(part.kind==='diagonal'){const a=part.axis?.start,b=part.axis?.end;const start={x:entity.bounds.y+(a?.y??part.y),y:a?.z??part.z};const end={x:entity.bounds.y+(b?.y??part.y+part.depth),y:b?.z??part.z+part.height};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id}}
-   }
-   if(point.x>=x-tolerance&&point.x<=x+w+tolerance&&point.y>=y-tolerance&&point.y<=y+h+tolerance) return {system:entity,partId:part.id}
-  }
- }
- return undefined
-}
 function hitTest(entities: Entity[], point: Point, tolerance: number, view: View): Entity | undefined {
   return [...entities].reverse().find(entity => {
     if (entity.type === 'wall') {
