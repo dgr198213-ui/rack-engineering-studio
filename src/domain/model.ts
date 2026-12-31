@@ -59,6 +59,17 @@ export type RackSystem = Base & {
   armLengthMm?: number
   columnCount?: number
   columnSpacingMm?: number
+  platformHeightMm?: number
+  mainBeamWidthMm?: number
+  mainBeamDepthMm?: number
+  joistWidthMm?: number
+  joistDepthMm?: number
+  joistSpacingMm?: number
+  deckThicknessMm?: number
+  railingHeightMm?: number
+  includeStair?: boolean
+  stairWidthMm?: number
+  stairRunMm?: number
 }
 export type Entity = Wall | Dimension | AngularDimension | DimensionChain | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }
