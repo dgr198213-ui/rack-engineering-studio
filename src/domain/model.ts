@@ -54,11 +54,23 @@ export type RackSystem = Base & {
   bracePanels: number
   includeAnchors: boolean
   includeProtectors: boolean
-  // Cantilever-specific parameters (optional, used when typology === 'cantilever')
+  // Cantilever-specific parameters (optional, used when typology === 'cantilever').
   armCount?: number
   armLengthMm?: number
   columnCount?: number
   columnSpacingMm?: number
+  // Mezzanine-specific geometry parameters (all illustrative until validated against a project).
+  platformHeightMm?: number
+  mainBeamWidthMm?: number
+  mainBeamDepthMm?: number
+  joistWidthMm?: number
+  joistDepthMm?: number
+  joistSpacingMm?: number
+  deckThicknessMm?: number
+  railingHeightMm?: number
+  includeStair?: boolean
+  stairWidthMm?: number
+  stairRunMm?: number
 }
 export type Entity = Wall | Dimension | AngularDimension | DimensionChain | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }

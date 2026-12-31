@@ -329,53 +329,234 @@ function makePalletLiveParts(input: RackInput): RackPart[] {
 }
 
 function makeMezzanineParts(input: RackInput): RackPart[] {
-  // Mezzanine: conventional rack + additional platform on top
-  const parts = makeParts(input)
-  const { bayCount, bayWidthMm, depthMm, heightMm, uprightWidthMm } = input
-  const post = Math.max(70, uprightWidthMm)
-  const platformZ = heightMm
-  const platformThickness = 50
-  const railingHeight = 1000
-  
-  // Platform deck
-  parts.push({
-    id: 'part:mezzanine:platform',
-    semanticKey: 'mezzanine:platform',
-    kind: 'horizontal',
-    name: 'Plataforma entreplanta',
-    x: 0, y: 0, z: platformZ,
-    width: bayCount * bayWidthMm, depth: depthMm, height: platformThickness,
-  })
-  
-  // Railing posts around the platform
-  const railPostSpacing = 1500
-  const railPostCount = Math.ceil((bayCount * bayWidthMm) / railPostSpacing)
-  for (let i = 0; i <= railPostCount; i++) {
-    const x = Math.min(i * railPostSpacing, bayCount * bayWidthMm - post)
-    for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
-      parts.push({
-        id: `part:mezzanine:railing:${side}:${i + 1}`,
-        semanticKey: `mezzanine:railing:${side}:${i + 1}`,
-        kind: 'upright',
-        name: `Barandilla ${side} ${i + 1}`,
-        x, y, z: platformZ + platformThickness,
-        width: post / 2, depth: post / 2, height: railingHeight,
-      })
-    }
-  }
-  
-  // Railing top rails
-  for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
+  const parts: RackPart[] = []
+  const add = (
+    semanticKey: string,
+    kind: RackPart['kind'],
+    name: string,
+    x: number, y: number, z: number,
+    width: number, depth: number, height: number,
+    sectionProfile?: RackPart['sectionProfile'],
+    axis?: RackPart['axis'],
+  ) => {
     parts.push({
-      id: `part:mezzanine:toprail:${side}`,
-      semanticKey: `mezzanine:toprail:${side}`,
-      kind: 'horizontal',
-      name: `Barandilla superior ${side}`,
-      x: 0, y, z: platformZ + platformThickness + railingHeight - 50,
-      width: bayCount * bayWidthMm, depth: post / 2, height: 50,
+      id: `part:${semanticKey}`, semanticKey, kind, name,
+      x, y, z, width, depth, height,
+      ...(sectionProfile ? { sectionProfile } : {}),
+      ...(axis ? { axis } : {}),
     })
   }
-  
+
+  const bayCount = Math.max(1, input.bayCount)
+  const bayWidth = input.bayWidthMm
+  const length = bayCount * bayWidth
+  const depth = input.depthMm
+  const platformHeight = input.platformHeightMm ?? input.heightMm
+  const column = Math.max(80, input.uprightWidthMm)
+  const deckThickness = input.deckThicknessMm ?? 50
+  const mainBeamWidth = input.mainBeamWidthMm ?? 160
+  const mainBeamDepth = input.mainBeamDepthMm ?? 300
+  const joistWidth = input.joistWidthMm ?? 80
+  const joistDepth = input.joistDepthMm ?? 200
+  const joistSpacing = input.joistSpacingMm ?? 1000
+  const railingHeight = input.railingHeightMm ?? 1100
+  const postSize = 50
+  const railSize = 40
+  const toeBoardHeight = 150
+  const deckZ = platformHeight - deckThickness
+  const beamZ = deckZ - mainBeamDepth
+  const genericRhs: NonNullable<RackPart['sectionProfile']> = {
+    shape: 'rectangular-hollow', widthMm: column, depthMm: column,
+    thicknessMm: 3, provenance: 'generic-illustrative', manufacturer: null,
+  }
+  const mainBeamSection: NonNullable<RackPart['sectionProfile']> = {
+    shape: 'rectangular-hollow', widthMm: mainBeamDepth, depthMm: mainBeamWidth,
+    thicknessMm: 4, provenance: 'generic-illustrative', manufacturer: null,
+  }
+  const joistSection: NonNullable<RackPart['sectionProfile']> = {
+    shape: 'c-channel', widthMm: joistDepth, depthMm: joistWidth,
+    thicknessMm: 3, lipMm: 15, provenance: 'generic-illustrative', manufacturer: null,
+  }
+  const railSection: NonNullable<RackPart['sectionProfile']> = {
+    shape: 'rectangular-hollow', widthMm: railSize, depthMm: railSize,
+    thicknessMm: 2, provenance: 'generic-illustrative', manufacturer: null,
+  }
+
+  // Independent mezzanine support grid: columns at every bay line, on both depth edges.
+  for (let grid = 0; grid <= bayCount; grid++) {
+    const x = grid * bayWidth
+    for (const [side, y] of [['front', depth - column], ['rear', 0]] as const) {
+      add(`mezzanine:column:${grid + 1}:${side}`, 'upright',
+        `Pilar entreplanta ${grid + 1} ${side}`,
+        x - column / 2, y, 0, column, column, beamZ, genericRhs,
+        { start: { x, y: y + column / 2, z: 0 }, end: { x, y: y + column / 2, z: beamZ } })
+      add(`mezzanine:base:${grid + 1}:${side}`, 'basePlate',
+        `Placa base pilar ${grid + 1} ${side}`,
+        x - 150, y + column / 2 - 150, 0, 300, 300, 20)
+      if (input.includeAnchors) {
+        for (const [index, [dx, dy]] of [[-100, -100], [100, -100], [-100, 100], [100, 100]].entries()) {
+          add(`mezzanine:anchor:${grid + 1}:${side}:${index + 1}`, 'anchor',
+            `Anclaje pilar ${grid + 1} ${side} ${index + 1}`,
+            x + dx - 12, y + column / 2 + dy - 12, 0, 24, 24, 60)
+        }
+      }
+    }
+  }
+
+  // Illustrative vertical X-bracing between column lines on both long elevations.
+  const braceSection: NonNullable<RackPart['sectionProfile']> = {
+    shape: 'c-channel', widthMm: 60, depthMm: 40,
+    thicknessMm: 3, lipMm: 12, provenance: 'generic-illustrative', manufacturer: null,
+  }
+  for (let bay = 0; bay < bayCount; bay++) {
+    const x0 = bay * bayWidth
+    const x1 = (bay + 1) * bayWidth
+    for (const [side, y] of [['front', depth - column / 2], ['rear', column / 2]] as const) {
+      const axes = [
+        { start: { x: x0, y, z: 0 }, end: { x: x1, y, z: beamZ } },
+        { start: { x: x0, y, z: beamZ }, end: { x: x1, y, z: 0 } },
+      ]
+      axes.forEach((axis, index) => add(
+        `mezzanine:brace:${bay + 1}:${side}:${index + 1}`, 'diagonal',
+        `Arriostramiento entreplanta ${side} vano ${bay + 1} ${index + 1}`,
+        x0, y - 20, 0, bayWidth, 40, beamZ, braceSection, axis,
+      ))
+    }
+  }
+
+  // End-frame X-bracing across the platform depth.
+  for (const [end, x] of [['start', 0], ['end', length]] as const) {
+    const axes = [
+      { start: { x, y: column / 2, z: 0 }, end: { x, y: depth - column / 2, z: beamZ } },
+      { start: { x, y: column / 2, z: beamZ }, end: { x, y: depth - column / 2, z: 0 } },
+    ]
+    axes.forEach((axis, index) => add(
+      `mezzanine:end-brace:${end}:${index + 1}`, 'diagonal',
+      `Arriostramiento testero ${end} ${index + 1}`,
+      x - 20, column / 2, 0, 40, depth - column, beamZ, braceSection, axis,
+    ))
+  }
+
+  // Primary girders run along the long edges; secondary joists span the depth.
+  for (const [side, y] of [['front', depth - mainBeamWidth], ['rear', 0]] as const) {
+    add(`mezzanine:main-beam:${side}`, 'beam', `Viga principal ${side}`,
+      0, y, beamZ, length, mainBeamWidth, mainBeamDepth, mainBeamSection,
+      { start: { x: 0, y: y + mainBeamWidth / 2, z: beamZ + mainBeamDepth / 2 }, end: { x: length, y: y + mainBeamWidth / 2, z: beamZ + mainBeamDepth / 2 } })
+  }
+  const joistCount = Math.max(1, Math.ceil(length / joistSpacing))
+  for (let index = 0; index <= joistCount; index++) {
+    const x = Math.min(index * joistSpacing, length)
+    add(`mezzanine:joist:${index + 1}`, 'horizontal', `Vigueta secundaria ${index + 1}`,
+      x - joistWidth / 2, 0, deckZ - joistDepth, joistWidth, depth, joistDepth, joistSection,
+      { start: { x, y: 0, z: deckZ - joistDepth / 2 }, end: { x, y: depth, z: deckZ - joistDepth / 2 } })
+  }
+
+  // Deck is a generic envelope, not a specified floor build-up.
+  add('mezzanine:deck', 'horizontal', 'Pavimento de entreplanta',
+    0, 0, deckZ, length, depth, deckThickness)
+
+  // Guardrail posts, top/mid rails and toe boards on the open perimeter.
+  const addRailPosts = (edge: string, from: number, to: number, fixed: number, alongX: boolean) => {
+    const span = to - from
+    const count = Math.max(1, Math.ceil(span / 1500))
+    const firstPost = alongX ? 0 : 1
+    const lastPost = alongX ? count : count - 1
+    for (let i = firstPost; i <= lastPost; i++) {
+      const along = from + span * i / count
+      const x = alongX ? along : fixed - postSize / 2
+      const y = alongX ? fixed - postSize / 2 : along
+      add(`mezzanine:guard-post:${edge}:${i + 1}`, 'upright',
+        `Poste barandilla ${edge} ${i + 1}`,
+        x, y, platformHeight, postSize, postSize, railingHeight)
+    }
+    const railZs = [platformHeight + railingHeight - railSize, platformHeight + railingHeight * 0.5]
+    for (const [railIndex, z] of railZs.entries()) {
+      const horizontal = alongX
+      add(`mezzanine:guard-rail:${edge}:${railIndex + 1}`, 'horizontal',
+        `Barandilla ${edge} ${railIndex === 0 ? 'superior' : 'intermedia'}`,
+        horizontal ? from : fixed - railSize / 2,
+        horizontal ? fixed - railSize / 2 : from,
+        z,
+        horizontal ? span : railSize,
+        horizontal ? railSize : span,
+        railSize,
+        railSection,
+        horizontal
+          ? { start: { x: from, y: fixed, z: z + railSize / 2 }, end: { x: to, y: fixed, z: z + railSize / 2 } }
+          : { start: { x: fixed, y: from, z: z + railSize / 2 }, end: { x: fixed, y: to, z: z + railSize / 2 } })
+    }
+    add(`mezzanine:toe-board:${edge}`, 'horizontal', `Rodapié ${edge}`,
+      alongX ? from : fixed - 50,
+      alongX ? fixed - 50 : from,
+      platformHeight,
+      alongX ? span : 100,
+      alongX ? 100 : span,
+      toeBoardHeight)
+  }
+
+  const includeStair = input.includeStair ?? true
+  const stairWidth = includeStair ? (input.stairWidthMm ?? 1000) : 0
+  const stairRun = includeStair ? (input.stairRunMm ?? 3000) : 0
+  const stairStart = (length - stairWidth) / 2
+  addRailPosts('front', 0, length, depth, true)
+  addRailPosts('left', 0, depth, 0, false)
+  addRailPosts('right', 0, depth, length, false)
+  // Rear guardrail is interrupted only by the stair opening.
+  if (includeStair && stairWidth > 0) {
+    addRailPosts('rear-left', 0, stairStart, 0, true)
+    addRailPosts('rear-right', stairStart + stairWidth, length, 0, true)
+  } else {
+    addRailPosts('rear', 0, length, 0, true)
+  }
+
+  if (includeStair && stairWidth > 0 && stairRun > 0) {
+    const steps = Math.max(4, Math.ceil(platformHeight / 180))
+    const treadDepth = stairRun / steps
+    const rise = platformHeight / steps
+    for (let step = 0; step < steps; step++) {
+      add(`mezzanine:stair:tread:${step + 1}`, 'horizontal', `Peldaño escalera ${step + 1}`,
+        stairStart, -stairRun + step * treadDepth, step * rise,
+        stairWidth, treadDepth, 40)
+    }
+    const stringerSection: NonNullable<RackPart['sectionProfile']> = {
+      shape: 'rectangular-hollow', widthMm: 120, depthMm: 60,
+      thicknessMm: 4, provenance: 'generic-illustrative', manufacturer: null,
+    }
+    const stairRailSection: NonNullable<RackPart['sectionProfile']> = {
+      shape: 'rectangular-hollow', widthMm: 40, depthMm: 40,
+      thicknessMm: 2, provenance: 'generic-illustrative', manufacturer: null,
+    }
+    for (const [side, x] of [['left', stairStart - 160], ['right', stairStart + stairWidth + 120]] as const) {
+      const axis = {
+        start: { x: x + 20, y: -stairRun, z: 900 },
+        end: { x: x + 20, y: 0, z: platformHeight + 900 },
+      }
+      add(`mezzanine:stair:handrail:${side}`, 'beam', `Pasamanos escalera ${side}`,
+        x, -stairRun, 900, 40, stairRun, platformHeight, stairRailSection, axis)
+    }
+    for (const [side, x] of [['left', stairStart - 100], ['right', stairStart + stairWidth]] as const) {
+      const axis = {
+        start: { x: x + 60, y: -stairRun, z: 0 },
+        end: { x: x + 60, y: 0, z: platformHeight },
+      }
+      add(`mezzanine:stair:stringer:${side}`, 'beam', `Zanca escalera ${side}`,
+        x, -stairRun, 0, 120, stairRun, platformHeight, stringerSection, axis)
+    }
+  }
+
+  // Shift all generated members into the expanded entity bounds so the stair remains selectable in 2D.
+  if (stairRun > 0) {
+    for (const part of parts) {
+      part.y += stairRun
+      if (part.axis) {
+        part.axis = {
+          start: { ...part.axis.start, y: part.axis.start.y + stairRun },
+          end: { ...part.axis.end, y: part.axis.end.y + stairRun },
+        }
+      }
+    }
+  }
+
   return parts
 }
 
@@ -485,15 +666,35 @@ export function createPalletLiveRack(input: RackInput, id: string): RackSystem {
 }
 
 export function createMezzanineRack(input: RackInput, id: string): RackSystem {
-  const post = Math.max(70, input.uprightWidthMm)
-  const totalHeight = input.heightMm + 1050 // platform + railing
+  const normalized: RackInput = {
+    ...input,
+    platformHeightMm: input.platformHeightMm ?? input.heightMm,
+    mainBeamWidthMm: input.mainBeamWidthMm ?? 160,
+    mainBeamDepthMm: input.mainBeamDepthMm ?? 300,
+    joistWidthMm: input.joistWidthMm ?? 80,
+    joistDepthMm: input.joistDepthMm ?? 200,
+    joistSpacingMm: input.joistSpacingMm ?? 1000,
+    deckThicknessMm: input.deckThicknessMm ?? 50,
+    railingHeightMm: input.railingHeightMm ?? 1100,
+    includeStair: input.includeStair ?? true,
+    stairWidthMm: input.stairWidthMm ?? 1000,
+    stairRunMm: input.stairRunMm ?? 3000,
+  }
+  const post = Math.max(80, normalized.uprightWidthMm)
+  const stairRun = normalized.includeStair ? (normalized.stairRunMm ?? 3000) : 0
   return {
     id, name: 'Entreplanta', layerId: 'equipment', type: 'rackSystem', typology: 'mezzanine',
-    bounds: { x: input.x - post / 2, y: input.y - post / 2, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post },
-    bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: totalHeight,
-    levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
-    uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
-    partOverrides: [], suppressedPartKeys: [], parts: makeMezzanineParts(input),
+    bounds: { x: input.x - post / 2, y: input.y - post / 2 - stairRun, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post + stairRun },
+    bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
+    levels: 1, palletsPerLevel: 0, palletWidthMm: 0, palletDepthMm: 0,
+    uprightWidthMm: normalized.uprightWidthMm, bracePanels: 0, includeAnchors: normalized.includeAnchors, includeProtectors: false,
+    platformHeightMm: normalized.platformHeightMm,
+    mainBeamWidthMm: normalized.mainBeamWidthMm, mainBeamDepthMm: normalized.mainBeamDepthMm,
+    joistWidthMm: normalized.joistWidthMm, joistDepthMm: normalized.joistDepthMm,
+    joistSpacingMm: normalized.joistSpacingMm, deckThicknessMm: normalized.deckThicknessMm,
+    railingHeightMm: normalized.railingHeightMm, includeStair: normalized.includeStair,
+    stairWidthMm: normalized.stairWidthMm, stairRunMm: normalized.stairRunMm,
+    partOverrides: [], suppressedPartKeys: [], parts: makeMezzanineParts(normalized),
   }
 }
 
@@ -532,9 +733,11 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     }
   }
   if (typology === 'mezzanine') {
+    const mezzaninePost = Math.max(80, system.uprightWidthMm)
+    const stairRun = system.includeStair ? (system.stairRunMm ?? 3000) : 0
     return {
       ...system,
-      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post },
+      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + mezzaninePost, height: system.depthMm + mezzaninePost + stairRun },
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,

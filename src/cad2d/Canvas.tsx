@@ -16,44 +16,149 @@ type Props = {
   onMoveMany: (ids: string[], delta: Point) => void; onMoveStart: () => void; onMoveEnd: () => void
 }
 
+function systemViewHeight(system: RackSystem) {
+  return system.typology === 'mezzanine'
+    ? system.heightMm + (system.railingHeightMm ?? 1100)
+    : system.heightMm
+}
+function systemProfileDepth(system: RackSystem) {
+  return system.typology === 'mezzanine'
+    ? system.depthMm + (system.includeStair ? (system.stairRunMm ?? 3000) : 0)
+    : system.depthMm
+}
 function projectedBounds(entity: Entity, view: View): Rect | null {
   if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
   if (entity.type === 'angularDimension') return view === 'plan' ? angularDimensionBounds(entity) : null
   if (entity.type === 'dimensionChain') return view === 'plan' ? dimensionChainBounds(entity) : null
   if (entity.type !== 'rackSystem') return view === 'plan' && entity.type !== 'wall' ? entity.bounds : null
   if (view === 'plan') return entity.bounds
-  if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: entity.heightMm }
-  return { x: entity.bounds.y, y: 0, width: entity.depthMm, height: entity.heightMm }
+  if (view === 'elevation') return { x: entity.bounds.x, y: 0, width: entity.bayCount * entity.bayWidthMm, height: systemViewHeight(entity) }
+  return { x: entity.bounds.y, y: 0, width: systemProfileDepth(entity), height: systemViewHeight(entity) }
 }
-function belongsToProfileFrame(part: RackSystem['parts'][number], frameIndex: number) {
- const frame = frameIndex + 1
- return part.name.startsWith('Montante ' + frame + ' ') || part.name.startsWith('Placa base ' + frame + ' ') || part.name.startsWith('Anclaje ' + frame + ' ') || part.name.startsWith('Diagonal bastidor ' + frame + ' ') || part.name.startsWith('Travesaño bastidor ' + frame + ' ') || part.name.startsWith('Conector bastidor ' + frame + ' ') || part.name.startsWith('Garra conector bastidor ' + frame + ' ') || part.name.startsWith('Seguro larguero bastidor ' + frame + ' ') || part.name === 'Protector ' + frame
+function belongsToProfileFrame(system: RackSystem, part: RackSystem['parts'][number], frameIndex: number) {
+  if (system.typology === 'mezzanine') {
+    // The profile is a transverse section: show its end-frame bracing, but not
+    // the longitudinal X-bracing that belongs to the elevation.
+    return part.kind !== 'diagonal' || part.semanticKey?.startsWith('mezzanine:end-brace:') === true
+  }
+  const frame = frameIndex + 1
+  return part.name.startsWith('Montante ' + frame + ' ') || part.name.startsWith('Placa base ' + frame + ' ') || part.name.startsWith('Anclaje ' + frame + ' ') || part.name.startsWith('Diagonal bastidor ' + frame + ' ') || part.name.startsWith('Travesaño bastidor ' + frame + ' ') || part.name.startsWith('Conector bastidor ' + frame + ' ') || part.name.startsWith('Garra conector bastidor ' + frame + ' ') || part.name.startsWith('Seguro larguero bastidor ' + frame + ' ') || part.name === 'Protector ' + frame
 }
 function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p: Point) => Point, selected: boolean, view: View, selectedPartId: string | null, profileFrameIndex: number) {
  const drawOrder = (kind: RackSystem['parts'][number]['kind']) => kind === 'beam' ? 1 : kind === 'connector' ? 2 : kind === 'connectorHook' ? 3 : kind === 'lockingPin' ? 4 : 0
  const color=selected?'#0d9488':'#334155'
  const rect=(x:number,y:number,w:number,h:number,fill=true)=>{const a=point({x,y:y+h}),b=point({x:x+w,y});const left=Math.min(a.x,b.x),top=Math.min(a.y,b.y),width=Math.abs(b.x-a.x),height=Math.abs(b.y-a.y);if(fill){ctx.fillStyle=color;ctx.fillRect(left,top,width,height)}else ctx.strokeRect(left,top,width,height)}
  const line=(x1:number,y1:number,x2:number,y2:number)=>{const a=point({x:x1,y:y1}),b=point({x:x2,y:y2});ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+ const isMezzanine=system.typology==='mezzanine'
+ const overallHeight=systemViewHeight(system)
  ctx.save();ctx.strokeStyle=selected?'#0d9488':'#1d4ed8';ctx.lineWidth=1.5;ctx.fillStyle=selected?'rgba(13,148,136,.08)':'rgba(29,78,216,.05)'
  if(view==='plan'){
   const b=system.bounds;const a=point({x:b.x,y:b.y+b.height}),z=point({x:b.x+b.width,y:b.y});ctx.fillRect(a.x,a.y,z.x-a.x,z.y-a.y);ctx.strokeRect(a.x,a.y,z.x-a.x,z.y-a.y)
-  for(const p of [...system.parts].sort((a,b)=>drawOrder(a.kind)-drawOrder(b.kind))){const x=b.x+p.x,y=b.y+p.y;if(p.kind==='diagonal'&&p.name.startsWith('Diagonal horizontal planta')&&p.axis){ctx.strokeStyle='#64748b';line(b.x+p.axis.start.x,b.y+p.axis.start.y,b.x+p.axis.end.x,b.y+p.axis.end.y);continue}if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='protector'||p.kind==='beam'||p.kind==='pallet'||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':color;rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)}}
+  for(const p of [...system.parts].sort((a,b)=>drawOrder(a.kind)-drawOrder(b.kind))){
+   const x=b.x+p.x,y=b.y+p.y
+   if(isMezzanine){
+    if(p.kind==='diagonal') continue
+    if(p.kind==='horizontal'){
+      if(p.semanticKey==='mezzanine:deck'){
+       const pa=point({x,y:y+p.depth}),pb=point({x:x+p.width,y})
+       ctx.fillStyle='rgba(148,163,184,.10)';ctx.fillRect(pa.x,pa.y,pb.x-pa.x,pb.y-pa.y);ctx.strokeRect(pa.x,pa.y,pb.x-pa.x,pb.y-pa.y)
+      } else if(p.semanticKey?.startsWith('mezzanine:joist:')||p.semanticKey?.startsWith('mezzanine:stair:tread:')) rect(x,y,p.width,p.depth,true)
+      else rect(x,y,p.width,p.depth,false)
+      continue
+    }
+    if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='beam') rect(x,y,p.width,p.depth,p.kind!=='anchor')
+    continue
+   }
+   if(p.kind==='diagonal'&&p.name.startsWith('Diagonal horizontal planta')&&p.axis){ctx.strokeStyle='#64748b';line(b.x+p.axis.start.x,b.y+p.axis.start.y,b.x+p.axis.end.x,b.y+p.axis.end.y);continue}
+   if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='protector'||p.kind==='beam'||p.kind==='pallet'||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':color;rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)}
+  }
  }else if(view==='elevation'){
-  const x0=system.bounds.x;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.bayCount*system.bayWidthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
-  for(const p of [...system.parts].sort((a,b)=>drawOrder(a.kind)-drawOrder(b.kind))){const x=x0+p.x;if(p.kind==='upright'||p.kind==='beam'||p.kind==='pallet'||p.kind==='protector'||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}}
+  const x0=system.bounds.x;const top=point({x:x0,y:overallHeight}),bottom=point({x:x0+system.bayCount*system.bayWidthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
+  for(const p of [...system.parts].sort((a,b)=>drawOrder(a.kind)-drawOrder(b.kind))){
+   const x=x0+p.x
+   if(isMezzanine){
+    if(p.semanticKey?.startsWith('mezzanine:stair:')) continue
+    if(p.kind==='diagonal'&&p.axis){
+     if(Math.abs(p.axis.end.x-p.axis.start.x)>1e-6) {ctx.strokeStyle='#64748b';line(x0+p.axis.start.x,p.axis.start.z,x0+p.axis.end.x,p.axis.end.z)}
+     continue
+    }
+    if(p.kind==='upright'||p.kind==='beam'||p.kind==='horizontal'||p.kind==='basePlate'||p.kind==='anchor') rect(x,p.z,p.width,p.height,p.kind!=='horizontal')
+    continue
+   }
+   if(p.kind==='upright'||p.kind==='beam'||p.kind==='pallet'||p.kind==='protector'||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}
+  }
  }else{
-  const x0=system.bounds.y;const top=point({x:x0,y:system.heightMm}),bottom=point({x:x0+system.depthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
-  for(const p of system.parts){if(!belongsToProfileFrame(p,profileFrameIndex))continue;const x=x0+p.y;if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='diagonal'||p.kind==='horizontal'||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){ctx.strokeStyle=p.kind==='diagonal'||p.kind==='horizontal'?'#64748b':color;ctx.fillStyle=color;if(p.kind==='diagonal'){const a=p.axis?.start,b=p.axis?.end;line(system.bounds.y+(a?.y??p.y),a?.z??p.z,system.bounds.y+(b?.y??p.y+p.depth),b?.z??p.z+p.height)}else if(p.kind==='horizontal')rect(x,p.z,p.depth,p.height,true);else rect(x,p.z,p.depth,p.height,true)}}
+  const x0=system.bounds.y;const profileDepth=systemProfileDepth(system);const top=point({x:x0,y:overallHeight}),bottom=point({x:x0+profileDepth,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
+  for(const p of system.parts){
+   if(!belongsToProfileFrame(system,p,profileFrameIndex))continue
+   const x=x0+p.y
+   if(isMezzanine&&p.kind==='beam'&&p.semanticKey?.startsWith('mezzanine:stair:')){
+    const a=p.axis?.start,b=p.axis?.end
+    if(a&&b){ctx.strokeStyle='#64748b';line(system.bounds.y+a.y,a.z,system.bounds.y+b.y,b.z)}
+   } else if(p.kind==='diagonal'){
+    const a=p.axis?.start,b=p.axis?.end
+    if(a&&b){ctx.strokeStyle='#64748b';line(system.bounds.y+a.y,a.z,system.bounds.y+b.y,b.z)}
+   } else if(p.kind==='upright'||p.kind==='basePlate'||p.kind==='anchor'||p.kind==='horizontal'||(isMezzanine&&p.kind==='beam')||p.kind==='connector'||p.kind==='connectorHook'||p.kind==='lockingPin'){
+    ctx.strokeStyle=p.kind==='horizontal'?'#64748b':color
+    rect(x,p.z,p.depth,p.height,p.kind!=='horizontal')
+   }
+  }
  }
  const picked = system.parts.find(p => p.id === selectedPartId)
  if (picked) {
   ctx.save(); ctx.strokeStyle = '#db2777'; ctx.lineWidth = 3; ctx.setLineDash([5,3])
-  if (view === 'plan') { if(picked.kind==='diagonal'&&picked.name.startsWith('Diagonal horizontal planta')&&picked.axis) line(system.bounds.x+picked.axis.start.x,system.bounds.y+picked.axis.start.y,system.bounds.x+picked.axis.end.x,system.bounds.y+picked.axis.end.y); else if(picked.kind!=='diagonal'&&picked.kind!=='horizontal') rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false) }
-  else if (view === 'elevation') rect(system.bounds.x+picked.x,picked.z,picked.width,picked.height,false)
-  else if (belongsToProfileFrame(picked,profileFrameIndex)) { if(picked.kind==='diagonal'){const a=picked.axis?.start,b=picked.axis?.end;line(system.bounds.y+(a?.y??picked.y),a?.z??picked.z,system.bounds.y+(b?.y??picked.y+picked.depth),b?.z??picked.z+picked.height)} else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false) }
+  if (view === 'plan') {
+   if(isMezzanine&&(picked.kind==='horizontal'||picked.kind==='beam'||picked.kind==='upright'||picked.kind==='basePlate'||picked.kind==='anchor')) rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false)
+   else if(picked.kind==='diagonal'&&picked.name.startsWith('Diagonal horizontal planta')&&picked.axis) line(system.bounds.x+picked.axis.start.x,system.bounds.y+picked.axis.start.y,system.bounds.x+picked.axis.end.x,system.bounds.y+picked.axis.end.y)
+   else if(picked.kind!=='diagonal'&&picked.kind!=='horizontal') rect(system.bounds.x+picked.x,system.bounds.y+picked.y,picked.width,picked.depth,false)
+  } else if (view === 'elevation') {
+   if(isMezzanine&&picked.kind==='diagonal'&&picked.axis&&Math.abs(picked.axis.end.x-picked.axis.start.x)>1e-6) line(system.bounds.x+picked.axis.start.x,picked.axis.start.z,system.bounds.x+picked.axis.end.x,picked.axis.end.z)
+   else if(!picked.semanticKey?.startsWith('mezzanine:stair:')) rect(system.bounds.x+picked.x,picked.z,picked.width,picked.height,false)
+  } else if (belongsToProfileFrame(system,picked,profileFrameIndex)) {
+   if((picked.kind==='diagonal'||(isMezzanine&&picked.kind==='beam'&&picked.semanticKey?.startsWith('mezzanine:stair:')))&&picked.axis){line(system.bounds.y+picked.axis.start.y,picked.axis.start.z,system.bounds.y+picked.axis.end.y,picked.axis.end.z)}
+   else rect(system.bounds.y+picked.y,picked.z,picked.depth,picked.height,false)
+  }
   ctx.restore()
  }
  ctx.restore()
+}
+function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,profileFrameIndex:number):{system:RackSystem;partId:string}|undefined {
+ for(const entity of [...entities].reverse()) {
+  if(entity.type!=='rackSystem') continue
+  const isMezzanine=entity.typology==='mezzanine'
+  for(const part of [...entity.parts].reverse()) {
+   let x=0,y=0,w=0,h=0
+   if(view==='plan'){
+    if(isMezzanine){
+     if(part.kind==='diagonal') continue
+     if(!['upright','basePlate','anchor','beam','horizontal'].includes(part.kind))continue
+     x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth
+    } else {
+     if(part.kind==='diagonal'&&part.name.startsWith('Diagonal horizontal planta')&&part.axis){const start={x:entity.bounds.x+part.axis.start.x,y:entity.bounds.y+part.axis.start.y};const end={x:entity.bounds.x+part.axis.end.x,y:entity.bounds.y+part.axis.end.y};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id};continue}
+     if(part.kind==='diagonal'||part.kind==='horizontal')continue
+     x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth
+    }
+   } else if(view==='elevation'){
+    if(isMezzanine){
+     if(part.semanticKey?.startsWith('mezzanine:stair:'))continue
+     if(part.kind==='diagonal'&&part.axis){if(Math.abs(part.axis.end.x-part.axis.start.x)>1e-6){const start={x:entity.bounds.x+part.axis.start.x,y:part.axis.start.z};const end={x:entity.bounds.x+part.axis.end.x,y:part.axis.end.z};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id}}continue}
+     if(!['upright','beam','horizontal','basePlate','anchor'].includes(part.kind))continue
+    } else if(!['upright','beam','pallet','protector','connector','connectorHook','lockingPin'].includes(part.kind))continue
+    x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
+   } else {
+    if(!belongsToProfileFrame(entity,part,profileFrameIndex))continue
+    if(part.kind==='diagonal'||(isMezzanine&&part.kind==='beam'&&part.semanticKey?.startsWith('mezzanine:stair:'))){
+     const a=part.axis?.start,b=part.axis?.end
+     if(a&&b){const start={x:entity.bounds.y+a.y,y:a.z};const end={x:entity.bounds.y+b.y,y:b.z};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id}}
+     continue
+    }
+    if(!['upright','basePlate','anchor','horizontal','beam','connector','connectorHook','lockingPin'].includes(part.kind))continue
+    x=entity.bounds.y+part.y;y=part.z;w=part.depth;h=part.height
+   }
+   if(point.x>=x-tolerance&&point.x<=x+w+tolerance&&point.y>=y-tolerance&&point.y<=y+h+tolerance) return {system:entity,partId:part.id}
+  }
+ }
+ return undefined
 }
 function drawDimension(ctx: CanvasRenderingContext2D, dimension: Dimension, point: (p: Point) => Point, selected: boolean) {
   const length = dimensionLength(dimension)
@@ -115,25 +220,6 @@ function distanceToSegment(p:Point,a:Point,b:Point) {
  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy
  const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len)):0
  return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy))
-}
-function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,profileFrameIndex:number):{system:RackSystem;partId:string}|undefined {
- for(const entity of [...entities].reverse()) {
-  if(entity.type!=='rackSystem') continue
-  for(const part of [...entity.parts].reverse()) {
-   let x=0,y=0,w=0,h=0
-   if(view==='plan'){if(part.kind==='diagonal'&&part.name.startsWith('Diagonal horizontal planta')&&part.axis){const start={x:entity.bounds.x+part.axis.start.x,y:entity.bounds.y+part.axis.start.y};const end={x:entity.bounds.x+part.axis.end.x,y:entity.bounds.y+part.axis.end.y};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id};continue}if(part.kind==='diagonal'||part.kind==='horizontal')continue;x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth}
-   else if(view==='elevation'){
-    if(!['upright','beam','pallet','protector','connector','connectorHook','lockingPin'].includes(part.kind)) continue
-    x=entity.bounds.x+part.x;y=part.z;w=part.width;h=part.height
-   } else {
-    if(!belongsToProfileFrame(part,profileFrameIndex)||!['upright','basePlate','anchor','diagonal','horizontal','protector','connector','connectorHook','lockingPin'].includes(part.kind)) continue
-    x=entity.bounds.y+part.y;y=part.z;w=part.depth;h=part.height
-    if(part.kind==='diagonal'){const a=part.axis?.start,b=part.axis?.end;const start={x:entity.bounds.y+(a?.y??part.y),y:a?.z??part.z};const end={x:entity.bounds.y+(b?.y??part.y+part.depth),y:b?.z??part.z+part.height};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id}}
-   }
-   if(point.x>=x-tolerance&&point.x<=x+w+tolerance&&point.y>=y-tolerance&&point.y<=y+h+tolerance) return {system:entity,partId:part.id}
-  }
- }
- return undefined
 }
 function hitTest(entities: Entity[], point: Point, tolerance: number, view: View): Entity | undefined {
   return [...entities].reverse().find(entity => {

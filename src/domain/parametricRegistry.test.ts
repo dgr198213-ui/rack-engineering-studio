@@ -71,6 +71,17 @@ describe('parametricRegistry', () => {
     expect(issues).toHaveLength(0)
   })
 
+  it('uses a dedicated mezzanine parameter set and validates its geometry', () => {
+    const values = getDefaultValues('mezzanine')
+    expect(values.bayWidthMm).toBe(4000)
+    expect(values.includeStair).toBe(true)
+    expect(validateTypologyValues('mezzanine', values)).toHaveLength(0)
+    const invalid = { ...values, includeStair: 'yes' }
+    expect(validateTypologyValues('mezzanine', invalid).some(issue => issue.field === 'includeStair')).toBe(true)
+    const excessiveJoistSpacing = { ...values, bayCount: 1, bayWidthMm: 1000, joistSpacingMm: 2000 }
+    expect(validateTypologyValues('mezzanine', excessiveJoistSpacing).some(issue => issue.code === 'MEZZANINE_JOIST_SPACING_EXCEEDS_LENGTH')).toBe(true)
+  })
+
   it('returns default values for a typology', () => {
     const defaults = getDefaultValues('conventional')
     expect(defaults.bayCount).toBe(3)

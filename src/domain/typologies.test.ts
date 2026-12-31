@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildRackAssembly3D } from '../geometry/assembly3D'
 import {
   createDriveInRack,
   createPushBackRack,
@@ -114,25 +115,56 @@ describe('mezzanine rack', () => {
     expect(system.name).toBe('Entreplanta')
   })
 
-  it('generates platform and railings on top of conventional parts', () => {
-    const system = createMezzanineRack(baseInput, 'test-mezzanine')
-    const platform = system.parts.find(p => p.name.includes('Plataforma'))
-    const railings = system.parts.filter(p => p.name.includes('Barandilla'))
-    const uprights = system.parts.filter(p => p.kind === 'upright' && !p.name.includes('Barandilla'))
-    
+  it('generates an independent mezzanine frame, deck, joists and guardrails', () => {
+    const system = createMezzanineRack({
+      ...baseInput, bayCount: 2, bayWidthMm: 4000, depthMm: 6000, heightMm: 3000,
+      includeStair: false,
+    }, 'test-mezzanine')
+    const platform = system.parts.find(p => p.semanticKey === 'mezzanine:deck')
+    const columns = system.parts.filter(p => p.name.startsWith('Pilar entreplanta'))
+    const mainBeams = system.parts.filter(p => p.name.startsWith('Viga principal'))
+    const joists = system.parts.filter(p => p.name.startsWith('Vigueta secundaria'))
+    const railings = system.parts.filter(p => p.name.startsWith('Barandilla'))
+    const braces = system.parts.filter(p => p.kind === 'diagonal' && p.name.includes('entreplanta'))
+    const endBraces = system.parts.filter(p => p.kind === 'diagonal' && p.name.includes('Arriostramiento testero'))
+    const rackPallets = system.parts.filter(p => p.kind === 'pallet')
     expect(platform).toBeDefined()
+    expect(columns).toHaveLength(6)
+    expect(mainBeams).toHaveLength(2)
+    expect(joists.length).toBeGreaterThan(0)
     expect(railings.length).toBeGreaterThan(0)
-    expect(uprights.length).toBeGreaterThan(0) // Conventional uprights still exist
+    expect(braces).toHaveLength(8)
+    expect(endBraces).toHaveLength(4)
+    expect(rackPallets).toHaveLength(0)
   })
 
-  it('has increased height for platform', () => {
-    const system = createMezzanineRack(baseInput, 'test-mezzanine')
-    expect(system.heightMm).toBeGreaterThan(baseInput.heightMm)
+  it('adds a stair opening, treads and stringers when enabled', () => {
+    const system = createMezzanineRack({ ...baseInput, includeStair: true }, 'test-mezzanine-stair')
+    expect(system.parts.some(p => p.semanticKey === 'mezzanine:stair:tread:1')).toBe(true)
+    expect(system.parts.filter(p => p.name.startsWith('Zanca escalera'))).toHaveLength(2)
+    expect(system.parts.some(p => p.semanticKey === 'mezzanine:guard-rail:rear:1')).toBe(false)
+  })
+
+  it('keeps platform elevation stable and extends guardrails above it', () => {
+    const system = createMezzanineRack({ ...baseInput, heightMm: 3000 }, 'test-mezzanine')
+    expect(system.heightMm).toBe(3000)
+    const top = Math.max(...system.parts.map(part => part.z + part.height))
+    expect(top).toBe(3000 + (system.railingHeightMm ?? 1100))
+  })
+
+  it('builds valid 3D geometry for the full mezzanine assembly', () => {
+    const system = createMezzanineRack({ ...baseInput, bayWidthMm: 4000, depthMm: 6000, heightMm: 3000 }, 'test-mezzanine-3d')
+    const assembly = buildRackAssembly3D(system)
+    expect(assembly.components).toHaveLength(system.parts.length)
+    expect(assembly.bounds.min.y).toBeGreaterThan(-100)
+    expect(assembly.bounds.max.z).toBeGreaterThan(3000)
   })
 
   it('regenerates correctly', () => {
     const system = createMezzanineRack(baseInput, 'test-mezzanine')
     const regenerated = regenerateRackSystem(system)
     expect(regenerated.typology).toBe('mezzanine')
+    expect(regenerated.parts).toHaveLength(system.parts.length)
+    expect(regenerated.bounds.height).toBe(system.bounds.height)
   })
 })
