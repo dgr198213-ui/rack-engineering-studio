@@ -14,6 +14,7 @@ describe('cantilever rack', () => {
     armLengthMm: 1200,
     columnCount: 3,
     columnSpacingMm: 2000,
+    doubleSided: true,
     // Required by RackInput but unused for cantilever
     bayCount: 2,
     bayWidthMm: 2700,
@@ -45,6 +46,22 @@ describe('cantilever rack', () => {
     expect(arms).toHaveLength(48)
     // 3 columns × 2 sides × 2 anchors = 12 anchors
     expect(anchors).toHaveLength(12)
+  })
+
+  it('generates one-sided columns, bases and arms when bilateral mode is disabled', () => {
+    const system = createCantileverRack({ ...cantileverInput, doubleSided: false }, 'test-cantilever-single')
+    expect(system.parts.filter(p => p.kind === 'cantileverColumn')).toHaveLength(3)
+    expect(system.parts.filter(p => p.kind === 'basePlate')).toHaveLength(3)
+    expect(system.parts.filter(p => p.kind === 'cantileverArm')).toHaveLength(24)
+    expect(system.parts.some(p => p.semanticKey?.endsWith(':rear'))).toBe(false)
+    expect(system.doubleSided).toBe(false)
+  })
+
+  it('preserves one-sided mode when regenerating', () => {
+    const system = createCantileverRack({ ...cantileverInput, doubleSided: false }, 'test-cantilever-single')
+    const regenerated = regenerateRackSystem(system)
+    expect(regenerated.doubleSided).toBe(false)
+    expect(regenerated.parts.filter(p => p.kind === 'cantileverColumn')).toHaveLength(3)
   })
 
   it('has proper bounds for cantilever', () => {

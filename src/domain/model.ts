@@ -59,6 +59,7 @@ export type RackSystem = Base & {
   armLengthMm?: number
   columnCount?: number
   columnSpacingMm?: number
+  doubleSided?: boolean
 }
 export type Entity = Wall | Dimension | AngularDimension | DimensionChain | Column | Door | Zone | RackBay | RackFrame | RackComponent | RackSystem
 export type Layer = { id: string; name: string; visible: boolean; locked: boolean }
