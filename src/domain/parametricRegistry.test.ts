@@ -66,9 +66,15 @@ describe('parametricRegistry', () => {
       heightMm: 6000,
       levels: 4,
       uprightWidthMm: 120,
+      doubleSided: true,
     }
     const issues = validateTypologyValues('cantilever', validValues)
     expect(issues).toHaveLength(0)
+  })
+
+  it('rejects a non-boolean cantilever sidedness value', () => {
+    const values = { armCount: 2, armLengthMm: 1200, columnCount: 3, columnSpacingMm: 2000, depthMm: 900, heightMm: 6000, levels: 4, uprightWidthMm: 120, doubleSided: 'yes' }
+    expect(validateTypologyValues('cantilever', values).some(issue => issue.field === 'doubleSided' && issue.code === 'PARAM_INVALID_BOOLEAN')).toBe(true)
   })
 
   it('returns default values for a typology', () => {
