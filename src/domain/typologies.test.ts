@@ -145,7 +145,7 @@ describe('mezzanine rack', () => {
     const system = createMezzanineRack({ ...baseInput, heightMm: 3000 }, 'test-mezzanine')
     expect(system.heightMm).toBe(3000)
     const top = Math.max(...system.parts.map(part => part.z + part.height))
-    expect(top).toBeGreaterThan(3000 + (system.railingHeightMm ?? 1100))
+    expect(top).toBe(3000 + (system.railingHeightMm ?? 1100))
   })
 
   it('builds valid 3D geometry for the full mezzanine assembly', () => {
