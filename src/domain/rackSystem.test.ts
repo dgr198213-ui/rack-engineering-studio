@@ -15,7 +15,8 @@ describe('rack parametric overrides', () => {
     expect(rails).toHaveLength(input.bayCount * input.levels * input.palletsPerLevel * 2)
     expect(pallets).toHaveLength(input.bayCount * input.levels * input.palletsPerLevel * 5)
     expect(rails.every(part => part.depth > part.width * 10)).toBe(true)
-    expect(pallets.map(part => part.y)).toEqual([...pallets].sort((a, b) => a.y - b.y).map(part => part.y))
+    expect(new Set(pallets.map(part => part.y)).size).toBe(5)
+    expect(pallets.every(part => part.depth <= input.palletDepthMm)).toBe(true)
     expect(driveIn.depthPositions).toBe(5)
   })
 
