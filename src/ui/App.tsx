@@ -542,6 +542,7 @@ export default function App() {
             setSelectedPartId(null)
             setTool('select')
             setView('plan')
+            requestAnimationFrame(() => fitView('plan'))
           }}
           isLayerLocked={isLayerLocked}
           setStatus={setStatus}

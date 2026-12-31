@@ -299,11 +299,3 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
  .model-workspace-3d .rack-3d-svg{height:46vh;min-height:260px}
  .model-workspace-3d>.stl-export-panel{max-height:none}
 }
-
-/* Reserve a genuinely usable drawing area for 3D; allow the workspace to scroll when controls need extra room. */
-.model-workspace-3d{overflow-y:auto;overflow-x:hidden}
-.model-workspace-3d>.rack-3d-panel{flex:0 0 auto;min-height:0}
-.model-workspace-3d .rack-3d-svg{display:block;height:360px!important;min-height:360px!important;flex:0 0 360px!important}
-@media(min-height:850px){
- .model-workspace-3d .rack-3d-svg{height:clamp(360px,48vh,560px)!important;min-height:360px!important;flex-basis:clamp(360px,48vh,560px)!important}
-}
