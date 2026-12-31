@@ -114,15 +114,30 @@ describe('mezzanine rack', () => {
     expect(system.name).toBe('Entreplanta')
   })
 
-  it('generates platform and railings on top of conventional parts', () => {
-    const system = createMezzanineRack(baseInput, 'test-mezzanine')
-    const platform = system.parts.find(p => p.name.includes('Plataforma'))
-    const railings = system.parts.filter(p => p.name.includes('Barandilla'))
-    const uprights = system.parts.filter(p => p.kind === 'upright' && !p.name.includes('Barandilla'))
-    
+  it('generates an independent mezzanine frame, deck, joists and guardrails', () => {
+    const system = createMezzanineRack({
+      ...baseInput, bayCount: 2, bayWidthMm: 4000, depthMm: 6000, heightMm: 3000,
+      includeStair: false,
+    }, 'test-mezzanine')
+    const platform = system.parts.find(p => p.semanticKey === 'mezzanine:deck')
+    const columns = system.parts.filter(p => p.name.startsWith('Pilar entreplanta'))
+    const mainBeams = system.parts.filter(p => p.name.startsWith('Viga principal'))
+    const joists = system.parts.filter(p => p.name.startsWith('Vigueta secundaria'))
+    const railings = system.parts.filter(p => p.name.startsWith('Barandilla'))
+    const rackPallets = system.parts.filter(p => p.kind === 'pallet')
     expect(platform).toBeDefined()
+    expect(columns).toHaveLength(6)
+    expect(mainBeams).toHaveLength(2)
+    expect(joists.length).toBeGreaterThan(0)
     expect(railings.length).toBeGreaterThan(0)
-    expect(uprights.length).toBeGreaterThan(0) // Conventional uprights still exist
+    expect(rackPallets).toHaveLength(0)
+  })
+
+  it('adds a stair opening, treads and stringers when enabled', () => {
+    const system = createMezzanineRack({ ...baseInput, includeStair: true }, 'test-mezzanine-stair')
+    expect(system.parts.some(p => p.semanticKey === 'mezzanine:stair:tread:1')).toBe(true)
+    expect(system.parts.filter(p => p.name.startsWith('Zanca escalera'))).toHaveLength(2)
+    expect(system.parts.some(p => p.semanticKey === 'mezzanine:guard-rail:rear:1')).toBe(false)
   })
 
   it('has increased height for platform', () => {
