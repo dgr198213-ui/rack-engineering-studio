@@ -81,7 +81,7 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
    if(['upright','cantileverColumn','cantileverArm','basePlate','anchor','protector','beam','horizontal','pallet','connector','connectorHook','lockingPin'].includes(p.kind)){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.10)':p.kind==='protector'?'#f59e0b':p.kind==='beam'?'#1d4ed8':p.kind==='horizontal'?'#64748b':color;rect(x,y,p.width,p.depth,p.kind!=='pallet');if(p.kind==='pallet')rect(x,y,p.width,p.depth,false)}
   }
  }else if(view==='elevation'){
-  const offset=cantileverPlanOffset(system);const x0=system.bounds.x+offset.x;const top=point({x:x0,y:overallHeight}),bottom=point({x:x0+system.bayCount*system.bayWidthMm,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
+  const offset=cantileverPlanOffset(system);const x0=system.bounds.x+offset.x;const top=point({x:x0,y:overallHeight}),bottom=point({x:x0+system.bounds.width,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
   for(const p of [...system.parts].sort((a,b)=>drawOrder(a.kind)-drawOrder(b.kind))){
    const x=x0+p.x
    if(isMezzanine){
@@ -96,7 +96,7 @@ function drawSystem(ctx: CanvasRenderingContext2D, system: RackSystem, point: (p
    if(['upright','cantileverColumn','cantileverArm','beam','horizontal','pallet','protector','connector','connectorHook','lockingPin'].includes(p.kind)){ctx.fillStyle=p.kind==='pallet'?'rgba(100,116,139,.22)':p.kind==='protector'?'#f59e0b':p.kind==='horizontal'?'#64748b':color;rect(x,p.z,p.width,p.height,p.kind!=='pallet');if(p.kind==='pallet')rect(x,p.z,p.width,p.height,false)}
   }
  }else{
-  const offset=cantileverPlanOffset(system);const x0=system.bounds.y+offset.y;const profileDepth=systemProfileDepth(system);const top=point({x:system.bounds.y,y:overallHeight}),bottom=point({x:x0+profileDepth,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
+  const offset=cantileverPlanOffset(system);const x0=system.bounds.y+offset.y;const profileDepth=systemProfileDepth(system);const top=point({x:system.bounds.y,y:overallHeight}),bottom=point({x:system.bounds.y+profileDepth,y:0});ctx.fillStyle='rgba(29,78,216,.04)';ctx.fillRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y);ctx.strokeRect(top.x,top.y,bottom.x-top.x,bottom.y-top.y)
   for(const p of system.parts){
    if(!belongsToProfileFrame(system,p,profileFrameIndex))continue
    const x=x0+p.y
@@ -145,7 +145,7 @@ function hitRackPart(entities:Entity[],point:Point,tolerance:number,view:View,pr
     } else {
      if(part.kind==='diagonal'&&part.name.startsWith('Diagonal horizontal planta')&&part.axis){const start={x:entity.bounds.x+part.axis.start.x,y:entity.bounds.y+part.axis.start.y};const end={x:entity.bounds.x+part.axis.end.x,y:entity.bounds.y+part.axis.end.y};if(distanceToSegment(point,start,end)<=tolerance)return {system:entity,partId:part.id};continue}
      if(part.kind==='diagonal')continue
-     x=entity.bounds.x+part.x;y=entity.bounds.y+part.y;w=part.width;h=part.depth
+     const offset=cantileverPlanOffset(entity);x=entity.bounds.x+offset.x+part.x;y=entity.bounds.y+offset.y+part.y;w=part.width;h=part.depth
     }
    } else if(view==='elevation'){
     if(isMezzanine){
