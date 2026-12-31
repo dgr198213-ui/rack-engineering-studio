@@ -479,21 +479,22 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
       toeBoardHeight)
   }
 
-  const stairWidth = input.includeStair ? (input.stairWidthMm ?? 1000) : 0
-  const stairRun = input.includeStair ? (input.stairRunMm ?? 3000) : 0
+  const includeStair = input.includeStair ?? true
+  const stairWidth = includeStair ? (input.stairWidthMm ?? 1000) : 0
+  const stairRun = includeStair ? (input.stairRunMm ?? 3000) : 0
   const stairStart = (length - stairWidth) / 2
   addRailPosts('front', 0, length, depth, true)
   addRailPosts('left', 0, depth, 0, false)
   addRailPosts('right', 0, depth, length, false)
   // Rear guardrail is interrupted only by the stair opening.
-  if (input.includeStair && stairWidth > 0) {
+  if (includeStair && stairWidth > 0) {
     addRailPosts('rear-left', 0, stairStart, 0, true)
     addRailPosts('rear-right', stairStart + stairWidth, length, 0, true)
   } else {
     addRailPosts('rear', 0, length, 0, true)
   }
 
-  if (input.includeStair && stairWidth > 0 && stairRun > 0) {
+  if (includeStair && stairWidth > 0 && stairRun > 0) {
     const steps = Math.max(4, Math.ceil(platformHeight / 180))
     const treadDepth = stairRun / steps
     const rise = platformHeight / steps
@@ -564,7 +565,7 @@ export function createConventionalRack(input: RackInput, id: string): RackSystem
   return {
     id, name: 'Sistema convencional', layerId: 'equipment', type: 'rackSystem', typology: 'conventional',
     bounds: { x: input.x - post / 2, y: input.y - post / 2, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post },
-    bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
+    bayCount: normalized.bayCount, bayWidthMm: normalized.bayWidthMm, depthMm: normalized.depthMm, heightMm: normalized.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
     partOverrides: [], suppressedPartKeys: [], parts: makeParts(input),
@@ -625,21 +626,35 @@ export function createPalletLiveRack(input: RackInput, id: string): RackSystem {
 }
 
 export function createMezzanineRack(input: RackInput, id: string): RackSystem {
-  const post = Math.max(80, input.uprightWidthMm)
-  const stairRun = input.includeStair ? (input.stairRunMm ?? 3000) : 0
+  const normalized: RackInput = {
+    ...input,
+    platformHeightMm: input.platformHeightMm ?? input.heightMm,
+    mainBeamWidthMm: input.mainBeamWidthMm ?? 160,
+    mainBeamDepthMm: input.mainBeamDepthMm ?? 300,
+    joistWidthMm: input.joistWidthMm ?? 80,
+    joistDepthMm: input.joistDepthMm ?? 200,
+    joistSpacingMm: input.joistSpacingMm ?? 1000,
+    deckThicknessMm: input.deckThicknessMm ?? 50,
+    railingHeightMm: input.railingHeightMm ?? 1100,
+    includeStair: input.includeStair ?? true,
+    stairWidthMm: input.stairWidthMm ?? 1000,
+    stairRunMm: input.stairRunMm ?? 3000,
+  }
+  const post = Math.max(80, normalized.uprightWidthMm)
+  const stairRun = normalized.includeStair ? (normalized.stairRunMm ?? 3000) : 0
   return {
     id, name: 'Entreplanta', layerId: 'equipment', type: 'rackSystem', typology: 'mezzanine',
     bounds: { x: input.x - post / 2, y: input.y - post / 2 - stairRun, width: input.bayCount * input.bayWidthMm + post, height: input.depthMm + post + stairRun },
     bayCount: input.bayCount, bayWidthMm: input.bayWidthMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
-    uprightWidthMm: input.uprightWidthMm, bracePanels: 0, includeAnchors: input.includeAnchors, includeProtectors: false,
-    platformHeightMm: input.heightMm,
-    mainBeamWidthMm: input.mainBeamWidthMm ?? 160, mainBeamDepthMm: input.mainBeamDepthMm ?? 300,
-    joistWidthMm: input.joistWidthMm ?? 80, joistDepthMm: input.joistDepthMm ?? 200,
-    joistSpacingMm: input.joistSpacingMm ?? 1000, deckThicknessMm: input.deckThicknessMm ?? 50,
-    railingHeightMm: input.railingHeightMm ?? 1100, includeStair: input.includeStair ?? true,
-    stairWidthMm: input.stairWidthMm ?? 1000, stairRunMm: input.stairRunMm ?? 3000,
-    partOverrides: [], suppressedPartKeys: [], parts: makeMezzanineParts(input),
+    uprightWidthMm: normalized.uprightWidthMm, bracePanels: 0, includeAnchors: normalized.includeAnchors, includeProtectors: false,
+    platformHeightMm: normalized.platformHeightMm,
+    mainBeamWidthMm: normalized.mainBeamWidthMm, mainBeamDepthMm: normalized.mainBeamDepthMm,
+    joistWidthMm: normalized.joistWidthMm, joistDepthMm: normalized.joistDepthMm,
+    joistSpacingMm: normalized.joistSpacingMm, deckThicknessMm: normalized.deckThicknessMm,
+    railingHeightMm: normalized.railingHeightMm, includeStair: normalized.includeStair,
+    stairWidthMm: normalized.stairWidthMm, stairRunMm: normalized.stairRunMm,
+    partOverrides: [], suppressedPartKeys: [], parts: makeMezzanineParts(normalized),
   }
 }
 
@@ -678,9 +693,10 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     }
   }
   if (typology === 'mezzanine') {
+    const stairRun = system.includeStair ? (system.stairRunMm ?? 3000) : 0
     return {
       ...system,
-      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post },
+      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post + stairRun },
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,
