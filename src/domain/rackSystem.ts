@@ -507,6 +507,18 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
       shape: 'rectangular-hollow', widthMm: 120, depthMm: 60,
       thicknessMm: 4, provenance: 'generic-illustrative', manufacturer: null,
     }
+    const stairRailSection: NonNullable<RackPart['sectionProfile']> = {
+      shape: 'rectangular-hollow', widthMm: 40, depthMm: 40,
+      thicknessMm: 2, provenance: 'generic-illustrative', manufacturer: null,
+    }
+    for (const [side, x] of [['left', stairStart - 160], ['right', stairStart + stairWidth + 120]] as const) {
+      const axis = {
+        start: { x: x + 20, y: -stairRun, z: 900 },
+        end: { x: x + 20, y: 0, z: platformHeight + 900 },
+      }
+      add(`mezzanine:stair:handrail:${side}`, 'beam', `Pasamanos escalera ${side}`,
+        x, -stairRun, 900, 40, stairRun, platformHeight, stairRailSection, axis)
+    }
     for (const [side, x] of [['left', stairStart - 100], ['right', stairStart + stairWidth]] as const) {
       const axis = {
         start: { x: x + 60, y: -stairRun, z: 0 },
