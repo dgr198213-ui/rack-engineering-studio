@@ -424,6 +424,19 @@ function makeMezzanineParts(input: RackInput): RackPart[] {
     }
   }
 
+  // End-frame X-bracing across the platform depth.
+  for (const [end, x] of [['start', 0], ['end', length]] as const) {
+    const axes = [
+      { start: { x, y: column / 2, z: 0 }, end: { x, y: depth - column / 2, z: beamZ } },
+      { start: { x, y: column / 2, z: beamZ }, end: { x, y: depth - column / 2, z: 0 } },
+    ]
+    axes.forEach((axis, index) => add(
+      `mezzanine:end-brace:${end}:${index + 1}`, 'diagonal',
+      `Arriostramiento testero ${end} ${index + 1}`,
+      x - 20, column / 2, 0, 40, depth - column, beamZ, braceSection, axis,
+    ))
+  }
+
   // Primary girders run along the long edges; secondary joists span the depth.
   for (const [side, y] of [['front', depth - mainBeamWidth], ['rear', 0]] as const) {
     add(`mezzanine:main-beam:${side}`, 'beam', `Viga principal ${side}`,
