@@ -153,7 +153,7 @@ export default function App() {
         if (target === 'elevation') return [{
           x: entity.bounds.x,
           y: 0,
-          width: entity.bayCount * entity.bayWidthMm,
+          width: entity.bounds.width,
           height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm,
         }]
         return [{ x: entity.bounds.y, y: 0, width: entity.bounds.height, height: entity.typology === 'mezzanine' ? entity.heightMm + (entity.railingHeightMm ?? 1100) : entity.heightMm }]
