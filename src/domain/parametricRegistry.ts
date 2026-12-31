@@ -94,6 +94,7 @@ const cantileverParameters: readonly ParameterDefinition[] = [
   { key: 'heightMm', label: 'Altura', unit: 'mm', required: true, min: 500, max: 30000, defaultValue: 6000 },
   { key: 'levels', label: 'Número de niveles', unit: 'count', required: true, min: 1, max: 30, defaultValue: 4 },
   { key: 'uprightWidthMm', label: 'Ancho de columna', unit: 'mm', required: true, min: 40, max: 300, defaultValue: 120 },
+  { key: 'doubleSided', label: 'Bilateral (brazos a ambos lados)', unit: 'boolean', required: true, defaultValue: true },
 ] as const
 
 function validateCantileverValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
@@ -102,6 +103,10 @@ function validateCantileverValues(values: Record<string, number | boolean | stri
     const value = values[param.key]
     if (param.required && (value === undefined || value === null)) {
       issues.push({ code: 'PARAM_REQUIRED', field: param.key, message: `${param.label} es obligatorio.` })
+      continue
+    }
+    if (param.unit === 'boolean') {
+      if (typeof value !== 'boolean') issues.push({ code: 'PARAM_INVALID_BOOLEAN', field: param.key, message: `${param.label} debe ser booleano.` })
       continue
     }
     if (typeof value !== 'number' || !Number.isFinite(value)) {
