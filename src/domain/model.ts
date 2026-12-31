@@ -54,6 +54,9 @@ export type RackSystem = Base & {
   bracePanels: number
   includeAnchors: boolean
   includeProtectors: boolean
+  // Pallet-live channel settings (optional, used when typology === 'pallet-live')
+  palletLiveSlopePercent?: number
+  palletLiveDepthPositions?: number
   // Cantilever-specific parameters (optional, used when typology === 'cantilever')
   armCount?: number
   armLengthMm?: number
