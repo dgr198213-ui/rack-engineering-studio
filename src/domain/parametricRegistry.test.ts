@@ -78,8 +78,8 @@ describe('parametricRegistry', () => {
     expect(validateTypologyValues('mezzanine', values)).toHaveLength(0)
     const invalid = { ...values, includeStair: 'yes' }
     expect(validateTypologyValues('mezzanine', invalid).some(issue => issue.field === 'includeStair')).toBe(true)
-    const shallowFrame = { ...values, heightMm: 1800, mainBeamDepthMm: 800, deckThicknessMm: 150 }
-    expect(validateTypologyValues('mezzanine', shallowFrame).some(issue => issue.code === 'MEZZANINE_FRAME_TOO_TALL')).toBe(true)
+    const excessiveJoistSpacing = { ...values, bayCount: 1, bayWidthMm: 1000, joistSpacingMm: 2000 }
+    expect(validateTypologyValues('mezzanine', excessiveJoistSpacing).some(issue => issue.code === 'MEZZANINE_JOIST_SPACING_EXCEEDS_LENGTH')).toBe(true)
   })
 
   it('returns default values for a typology', () => {
