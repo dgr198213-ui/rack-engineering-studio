@@ -16,7 +16,7 @@ describe('findObjectSnap', () => {
   it('snaps to intersections of finite wall segments only', () => {
     const entities = [wall('h', { x: 0, y: 500 }, { x: 1000, y: 500 }), wall('v', { x: 500, y: 0 }, { x: 500, y: 1000 })]
     expect(findObjectSnap(entities, { x: 505, y: 496 }, 20)).toMatchObject({ point: { x: 500, y: 500 }, kind: 'intersection', entityIds: ['h', 'v'] })
-    expect(findObjectSnap([wall('short', { x: 0, y: 0 }, { x: 100, y: 0 }), wall('outside', { x: 200, y: -50 }, { x: 200, y: 50 })], { x: 200, y: 0 }, 1)).toBeNull()
+    expect(findObjectSnap([wall('short', { x: 0, y: 0 }, { x: 100, y: 0 }), wall('outside', { x: 200, y: 50 }, { x: 200, y: 150 })], { x: 200, y: 0 }, 1)).toBeNull()
   })
 
   it('snaps to rectangular entity corners, midpoints and centre', () => {
