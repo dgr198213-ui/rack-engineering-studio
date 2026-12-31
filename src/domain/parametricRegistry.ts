@@ -42,9 +42,9 @@ const conventionalParameters: readonly ParameterDefinition[] = [
   { key: 'includeProtectors', label: 'Mostrar protectores', unit: 'boolean', required: true, defaultValue: true },
 ] as const
 
-function validateConventionalValues(values: Record<string, number | boolean | string>): ParametricIssue[] {
+function validateConventionalValues(values: Record<string, number | boolean | string>, parameters: readonly ParameterDefinition[] = conventionalParameters): ParametricIssue[] {
   const issues: ParametricIssue[] = []
-  for (const param of conventionalParameters) {
+  for (const param of parameters) {
     const value = values[param.key]
     if (param.required && (value === undefined || value === null)) {
       issues.push({ code: 'PARAM_REQUIRED', field: param.key, message: `${param.label} es obligatorio.` })
