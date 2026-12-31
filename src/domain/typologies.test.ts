@@ -62,7 +62,7 @@ describe('push-back rack', () => {
     const rails = system.parts.filter(p => p.name.includes('Carril inclinado push-back'))
     const carts = system.parts.filter(p => p.name.includes('Carro push-back'))
     const pallets = system.parts.filter(p => p.name.includes('Palet push-back'))
-    const slopedRails = rails.filter(p => p.axis && p.axis.start.z !== p.axis.end.z)
+    const slopedRails = rails.filter(p => p.axis && p.axis.start.z > p.axis.end.z)
     
     expect(rails).toHaveLength(baseInput.bayCount * baseInput.levels * baseInput.palletsPerLevel * 2)
     expect(slopedRails).toHaveLength(rails.length)
