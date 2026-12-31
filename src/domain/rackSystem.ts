@@ -264,18 +264,19 @@ function makePushBackParts(input: RackInput): RackPart[] {
         add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? depthMm - post + (post - beamDepth) / 2 : (post - beamDepth) / 2, beamZ, width, beamDepth, beamHeight, beamSection)
       }
       const railRise = Math.min(120, Math.max(30, clearDepth * 0.04))
-      const railLowZ = beamZ + beamHeight + 20
-      const railHighZ = railLowZ + railRise
+      // Gravity flow is towards the loading face: the rear is higher than the front.
+      const railFrontZ = beamZ + beamHeight + 20
+      const railRearZ = railFrontZ + railRise
       for (let lane = 0; lane < palletsPerLevel; lane++) {
         const palletX = x + slot * lane + (slot - palletWidth) / 2
         const railOffsets = [palletX + palletWidth * 0.12, palletX + palletWidth * 0.78]
         for (const [railIndex, railX] of railOffsets.entries()) {
           const key = `bay:${bay + 1}:level:${level + 1}:pushback-rail:lane:${lane + 1}:${railIndex + 1}`
           add(key, 'horizontal', `Carril inclinado push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} carril ${railIndex + 1}`,
-            railX, post, railLowZ, 40, clearDepth, railRise, railSection)
+            railX, post, railFrontZ, 40, clearDepth, railRise, railSection)
           parts[parts.length - 1].axis = {
-            start: { x: railX + 20, y: post, z: railLowZ },
-            end: { x: railX + 20, y: depthMm - post, z: railHighZ },
+            start: { x: railX + 20, y: post, z: railRearZ },
+            end: { x: railX + 20, y: depthMm - post, z: railFrontZ },
           }
         }
         // Each depth position gets a schematic cart and a pallet load above it.
@@ -284,7 +285,7 @@ function makePushBackParts(input: RackInput): RackPart[] {
           const cartDepth = Math.min(palletDepthMm, depthSlot * 0.75)
           const cartKey = `bay:${bay + 1}:level:${level + 1}:cart:lane:${lane + 1}:depth:${position + 1}`
           add(cartKey, 'horizontal', `Carro push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
-            palletX + palletWidth * 0.1, y, railLowZ + railRise * (1 - (y - post) / Math.max(1, clearDepth)), palletWidth * 0.8, cartDepth, 70)
+            palletX + palletWidth * 0.1, y, railRearZ - railRise * ((y - post) / Math.max(1, clearDepth)), palletWidth * 0.8, cartDepth, 70)
           const palletKey = `bay:${bay + 1}:level:${level + 1}:pallet:lane:${lane + 1}:depth:${position + 1}`
           add(palletKey, 'pallet', `Palet push-back vano ${bay + 1} nivel ${level + 1} canal ${lane + 1} profundidad ${position + 1}`,
             palletX, y + 10, railLowZ + railRise * (1 - (y - post) / Math.max(1, clearDepth)) + 70,
