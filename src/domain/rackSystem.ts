@@ -139,6 +139,9 @@ function makeCantileverParts(input: RackInput): RackPart[] {
   const columnCount = input.columnCount ?? 3
   const columnSpacingMm = input.columnSpacingMm ?? 2000
   const post = Math.max(70, uprightWidthMm)
+  const sides = input.doubleSided === false
+    ? ([['front', depthMm - post]] as const)
+    : ([['front', depthMm - post], ['rear', 0]] as const)
   const base = 200
   
   const columnSection: NonNullable<RackPart['sectionProfile']> = { shape: 'rectangular-hollow', widthMm: post, depthMm: post, thicknessMm: 3, provenance: 'generic-illustrative', manufacturer: null }
@@ -147,7 +150,7 @@ function makeCantileverParts(input: RackInput): RackPart[] {
   // Columns along the row
   for (let col = 0; col < columnCount; col++) {
     const x = col * columnSpacingMm
-    for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
+    for (const [side, y] of sides) {
       add(`column:${col + 1}:${side}`, 'cantileverColumn', `Columna ${col + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x - post / 2, y, 0, post, post, heightMm, columnSection)
       add(`column:${col + 1}:base:${side}`, 'basePlate', `Placa base columna ${col + 1} ${side}`, x - post / 2, y - post / 2, 0, base, base, 15)
       if (input.includeAnchors) {
@@ -163,7 +166,7 @@ function makeCantileverParts(input: RackInput): RackPart[] {
     const x = col * columnSpacingMm
     for (let level = 0; level < levels; level++) {
       const z = (level + 1) * heightMm / (levels + 1)
-      for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
+      for (const [side, y] of sides) {
         for (let arm = 0; arm < armCount; arm++) {
           const armY = side === 'front' ? y + post + arm * (armLengthMm / armCount) : y - post - (arm + 1) * (armLengthMm / armCount)
           const armX = x - 40
@@ -436,14 +439,16 @@ export function createCantileverRack(input: RackInput, id: string): RackSystem {
   const columnCount = input.columnCount ?? 3
   const columnSpacingMm = input.columnSpacingMm ?? 2000
   const armLengthMm = input.armLengthMm ?? 1200
-  const totalWidth = (columnCount - 1) * columnSpacingMm + post + armLengthMm * 2
+  const doubleSided = input.doubleSided ?? true
+  const totalWidth = (columnCount - 1) * columnSpacingMm + post
+  const totalDepth = input.depthMm + (doubleSided ? armLengthMm * 2 : armLengthMm)
   return {
     id, name: 'Sistema cantiléver', layerId: 'equipment', type: 'rackSystem', typology: 'cantilever',
-    bounds: { x: input.x - post / 2 - armLengthMm, y: input.y - post / 2 - armLengthMm, width: totalWidth, height: input.depthMm + post + armLengthMm * 2 },
+    bounds: { x: input.x - post / 2, y: input.y - (doubleSided ? armLengthMm : 0), width: totalWidth, height: totalDepth },
     bayCount: columnCount - 1, bayWidthMm: columnSpacingMm, depthMm: input.depthMm, heightMm: input.heightMm,
     levels: input.levels, palletsPerLevel: 0, palletWidthMm: 0, palletDepthMm: 0,
     uprightWidthMm: input.uprightWidthMm, bracePanels: 0, includeAnchors: input.includeAnchors, includeProtectors: false,
-    armCount: input.armCount ?? 2, armLengthMm, columnCount, columnSpacingMm,
+    armCount: input.armCount ?? 2, armLengthMm, columnCount, columnSpacingMm, doubleSided,
     partOverrides: [], suppressedPartKeys: [], parts: makeCantileverParts(input),
   }
 }
@@ -522,10 +527,12 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     const columnCount = system.columnCount ?? 3
     const columnSpacingMm = system.columnSpacingMm ?? 2000
     const armLengthMm = system.armLengthMm ?? 1200
-    const totalWidth = (columnCount - 1) * columnSpacingMm + post + armLengthMm * 2
+    const doubleSided = system.doubleSided ?? true
+    const totalWidth = (columnCount - 1) * columnSpacingMm + post
+    const totalDepth = system.depthMm + (doubleSided ? armLengthMm * 2 : armLengthMm)
     return {
       ...system,
-      bounds: { ...system.bounds, width: totalWidth, height: system.depthMm + post + armLengthMm * 2 },
+      bounds: { ...system.bounds, y: system.doubleSided === false ? system.bounds.y : system.bounds.y - armLengthMm, width: totalWidth, height: totalDepth },
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,
