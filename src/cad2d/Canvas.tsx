@@ -22,9 +22,9 @@ function systemViewHeight(system: RackSystem) {
     : system.heightMm
 }
 function systemProfileDepth(system: RackSystem) {
-  return system.typology === 'mezzanine'
-    ? system.depthMm + (system.includeStair ? (system.stairRunMm ?? 3000) : 0)
-    : system.depthMm
+  if (system.typology === 'mezzanine') return system.depthMm + (system.includeStair ? (system.stairRunMm ?? 3000) : 0)
+  if (system.typology === 'cantilever') return system.depthMm + 2 * (system.armLengthMm ?? 1200)
+  return system.depthMm
 }
 function projectedBounds(entity: Entity, view: View): Rect | null {
   if (entity.type === 'dimension') return view === 'plan' ? dimensionBounds(entity) : null
